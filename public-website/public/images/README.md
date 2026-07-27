@@ -1,0 +1,1 @@
+﻿Place institute-owned images here. Suggested filenames: institute-hero.jpg, classroom-learning.jpg, project-application.jpg, project-programming.jpg, project-web.jpg, map-location.jpg. The current website uses CSS placeholders, so missing images will not break the build.

@@ -1,0 +1,32 @@
+{
+  "name": "ds-computer-institute-ai-automation-server",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "nodemon src/index.js",
+    "start": "node src/index.js",
+    "seed": "node src/seed.js",
+    "seed:admin": "node src/seedAdmin.js",
+    "seed:courses": "node src/seedCourses.js",
+    "seed:course-slugs": "node src/seedCourseSlugs.js",
+    "audit:student-portal": "node src/scripts/studentPortalReadinessAudit.js",
+    "audit:legacy-examapp-content": "node src/scripts/auditLegacyExamAppContent.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.6",
+    "dotenv": "^16.6.1",
+    "express": "^4.22.2",
+    "jsonwebtoken": "^9.0.3",
+    "mongoose": "^8.24.1",
+    "openai": "^4.56.0"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.14"
+  },
+  "description": "",
+  "main": "index.js",
+  "keywords": [],
+  "author": "",
+  "license": "ISC"
+}

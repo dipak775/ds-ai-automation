@@ -1,0 +1,48 @@
+# Dependencies
+node_modules/
+*/node_modules/
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.cer
+password/
+credentials/
+secrets/
+.agents/
+.codex/
+
+# Build output
+dist/
+build/
+*/dist/
+*/build/
+
+# Logs and runtime output
+*.log
+*.err
+*.err.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# OS/editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+*.tmp
+*.bak
+* (2).*
+
+# Local generated packages
+deployment-package/
+release/
