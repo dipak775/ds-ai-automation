@@ -1,22 +1,42 @@
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+export const ADMIN_TOKEN_KEY = 'ds_admin_token';
+export const ADMIN_USER_KEY = 'ds_admin_user';
+export const ADMIN_AUTH_EVENT = 'ds-admin-auth-change';
+export const API_URL = String(import.meta.env?.VITE_API_URL || '/api').replace(/\/+$/, '');
 
 export function getToken() {
-  return localStorage.getItem('token');
+  return localStorage.getItem(ADMIN_TOKEN_KEY);
 }
 
 export function setSession(session) {
-  localStorage.setItem('token', session.token);
-  localStorage.setItem('user', JSON.stringify(session.user));
+  const safeUser = {
+    id: session.user?.id,
+    name: session.user?.name || '',
+    email: session.user?.email || '',
+    role: session.user?.role || ''
+  };
+  localStorage.setItem(ADMIN_TOKEN_KEY, session.token);
+  localStorage.setItem(ADMIN_USER_KEY, JSON.stringify(safeUser));
+  notifyAuthChange();
 }
 
 export function clearSession() {
+  localStorage.removeItem(ADMIN_TOKEN_KEY);
+  localStorage.removeItem(ADMIN_USER_KEY);
+  // Remove keys used by older releases so stale sessions cannot survive an upgrade.
   localStorage.removeItem('token');
   localStorage.removeItem('user');
+  notifyAuthChange();
 }
 
 export function getUser() {
-  const user = localStorage.getItem('user');
-  return user ? JSON.parse(user) : null;
+  const user = localStorage.getItem(ADMIN_USER_KEY);
+  if (!user) return null;
+  try {
+    return JSON.parse(user);
+  } catch {
+    clearSession();
+    return null;
+  }
 }
 
 export async function api(path, options = {}) {
@@ -32,9 +52,32 @@ export async function api(path, options = {}) {
 
   const data = await response.json().catch(() => ({}));
 
+  if (response.status === 401 && options.auth !== false) {
+    clearSession();
+    throw new ApiError(data.message || 'Your session has expired. Please sign in again.', 401, data);
+  }
+
   if (!response.ok) {
-    throw new Error(data.message || 'Request failed');
+    throw new ApiError(data.message || 'Request failed', response.status, data);
   }
 
   return data;
+}
+
+export function subscribeToAuthChange(callback) {
+  window.addEventListener(ADMIN_AUTH_EVENT, callback);
+  return () => window.removeEventListener(ADMIN_AUTH_EVENT, callback);
+}
+
+function notifyAuthChange() {
+  window.dispatchEvent(new Event(ADMIN_AUTH_EVENT));
+}
+
+export class ApiError extends Error {
+  constructor(message, status, data = {}) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.data = data;
+  }
 }

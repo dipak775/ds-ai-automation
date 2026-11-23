@@ -13,24 +13,18 @@ import {
   submitExam
 } from '../controllers/studentExamController.js';
 import {
-  getNote,
-  listChapterNotes,
-  listCourseModules,
-  listModuleChapters
-} from '../controllers/studentLearningController.js';
-import {
   getSharedCurriculumChapter,
   getSharedCurriculumCourse,
-  getSharedCurriculumNote,
-  getSharedCurriculumQuestion,
   listSharedCurriculumChapters,
   listSharedCurriculumCourses,
-  listSharedCurriculumNotes,
-  listSharedCurriculumQuestions,
   listSharedCurriculumSubjects
 } from '../controllers/studentSharedCurriculumController.js';
-import { requireActiveEnrollment, requireNotesAccess } from '../middleware/studentAccess.js';
 import { studentAuth } from '../middleware/studentAuth.js';
+import {
+  getAssignedNote,
+  getAssignedQuestion,
+  getCourseChapterContent
+} from '../controllers/courseContentStudentController.js';
 
 const router = express.Router();
 
@@ -42,14 +36,23 @@ router.get('/shared-curriculum/courses/:courseId', studentAuth, getSharedCurricu
 router.get('/shared-curriculum/courses/:courseId/subjects', studentAuth, listSharedCurriculumSubjects);
 router.get('/shared-curriculum/courses/:courseId/subjects/:subjectId/chapters', studentAuth, listSharedCurriculumChapters);
 router.get('/shared-curriculum/chapters/:chapterId', studentAuth, getSharedCurriculumChapter);
-router.get('/shared-curriculum/chapters/:chapterId/notes', studentAuth, listSharedCurriculumNotes);
-router.get('/shared-curriculum/notes/:noteId', studentAuth, getSharedCurriculumNote);
-router.get('/shared-curriculum/chapters/:chapterId/questions', studentAuth, listSharedCurriculumQuestions);
-router.get('/shared-curriculum/questions/:questionId', studentAuth, getSharedCurriculumQuestion);
-router.get('/courses/:courseId/modules', studentAuth, requireActiveEnrollment('courseId'), listCourseModules);
-router.get('/courses/:courseId/modules/:moduleId/chapters', studentAuth, requireActiveEnrollment('courseId'), listModuleChapters);
-router.get('/courses/:courseId/modules/:moduleId/chapters/:chapterId/notes', studentAuth, requireNotesAccess('courseId'), listChapterNotes);
-router.get('/courses/:courseId/modules/:moduleId/chapters/:chapterId/notes/:noteId', studentAuth, requireNotesAccess('courseId'), getNote);
+const exactLocationRequired = (req, res) => res.status(410).json({
+  message: 'This chapter-only content route is retired. Use the exact Course–Subject–Chapter learning route.'
+});
+router.get('/shared-curriculum/chapters/:chapterId/notes', studentAuth, exactLocationRequired);
+router.get('/shared-curriculum/notes/:noteId', studentAuth, exactLocationRequired);
+router.get('/shared-curriculum/chapters/:chapterId/questions', studentAuth, exactLocationRequired);
+router.get('/shared-curriculum/questions/:questionId', studentAuth, exactLocationRequired);
+router.get('/learning/courses/:courseId/subjects/:subjectId/chapters/:chapterId/content', studentAuth, getCourseChapterContent);
+router.get('/learning/courses/:courseId/subjects/:subjectId/chapters/:chapterId/notes/:noteId', studentAuth, getAssignedNote);
+router.get('/learning/courses/:courseId/subjects/:subjectId/chapters/:chapterId/questions/:questionId', studentAuth, getAssignedQuestion);
+const legacyLearningGone = (req, res) => res.status(410).json({
+  message: 'This legacy Module-based learning route is deprecated and no longer delivers content. Use the Course–Subject–Chapter learning API.'
+});
+router.get('/courses/:courseId/modules', studentAuth, legacyLearningGone);
+router.get('/courses/:courseId/modules/:moduleId/chapters', studentAuth, legacyLearningGone);
+router.get('/courses/:courseId/modules/:moduleId/chapters/:chapterId/notes', studentAuth, legacyLearningGone);
+router.get('/courses/:courseId/modules/:moduleId/chapters/:chapterId/notes/:noteId', studentAuth, legacyLearningGone);
 router.post('/exams/start', studentAuth, startExam);
 router.post('/exams/:attemptId/submit', studentAuth, submitExam);
 router.get('/exams/:attemptId/status', studentAuth, getAttemptStatus);

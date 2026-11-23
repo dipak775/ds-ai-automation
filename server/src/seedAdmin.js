@@ -5,14 +5,19 @@ import { User } from './models/User.js';
 
 dotenv.config();
 
+if (process.env.NODE_ENV === 'production') throw new Error('Admin seeding is development-only');
+
 const admin = {
-  name: 'Admin',
-  email: 'admin@dscomputer.com',
-  password: 'admin123',
+  name: process.env.DEV_ADMIN_NAME || 'Development Admin',
+  email: String(process.env.DEV_ADMIN_EMAIL || '').toLowerCase(),
+  password: process.env.DEV_ADMIN_PASSWORD || '',
   role: 'admin'
 };
 
 async function seedAdmin() {
+  if (!admin.email || admin.password.length < 12) {
+    throw new Error('DEV_ADMIN_EMAIL and DEV_ADMIN_PASSWORD (minimum 12 characters) are required');
+  }
   await connectDB();
 
   const existingAdmin = await User.findOne({ email: admin.email });

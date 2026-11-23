@@ -21,8 +21,12 @@ export default function ActiveExam({ attempt, context, restoredAnswers = {}, onS
     saveAttemptState({
       attemptId: attempt.attemptId,
       courseId: context.course.id,
-      moduleId: context.module.id,
+      subjectId: context.subject?.id,
+      moduleId: context.module?.id,
       chapterId: context.chapter.id,
+      courseTitle: context.course.title,
+      subjectTitle: context.subject?.title,
+      chapterTitle: context.chapter.title,
       answers
     });
   }, [answers, attempt.attemptId, context]);

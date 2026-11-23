@@ -16,8 +16,9 @@ const boundedHiddenString = (maxlength) => ({ type: String, default: '', trim: t
 
 const sharedQuestionSchema = new mongoose.Schema(
   {
-    subject: { type: mongoose.Schema.Types.ObjectId, ref: 'LearningSubject', required: true, index: true },
-    chapter: { type: mongoose.Schema.Types.ObjectId, ref: 'LearningChapter', required: true, index: true },
+    // Optional legacy ownership. New content is located through QuestionAssignment.
+    subject: { type: mongoose.Schema.Types.ObjectId, ref: 'LearningSubject', index: true },
+    chapter: { type: mongoose.Schema.Types.ObjectId, ref: 'LearningChapter', index: true },
     questionType: { type: String, required: true, enum: SHARED_QUESTION_TYPES, index: true },
     questionText: { type: String, required: true, trim: true, maxlength: 10000 },
     difficulty: { type: String, enum: ['Easy', 'Medium', 'Hard'], default: 'Medium' },
@@ -106,6 +107,7 @@ const sharedQuestionSchema = new mongoose.Schema(
         return this.questionType === 'Coding';
       }
     },
+    title: { type: String, default: '', trim: true, maxlength: 300 },
     problemStatement: {
       type: String,
       trim: true,
@@ -127,6 +129,11 @@ const sharedQuestionSchema = new mongoose.Schema(
     codingExplanation: boundedHiddenString(20000),
     sampleInput: { type: String, default: '', maxlength: 10000 },
     sampleOutput: { type: String, default: '', maxlength: 10000 }
+    ,
+    inputDescription: { type: String, default: '', maxlength: 10000 },
+    outputDescription: { type: String, default: '', maxlength: 10000 },
+    examples: { type: String, default: '', maxlength: 20000 },
+    constraints: { type: String, default: '', maxlength: 20000 }
   },
   {
     timestamps: true,

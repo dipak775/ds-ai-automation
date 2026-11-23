@@ -102,6 +102,110 @@ export function archiveCourseCurriculum(curriculumId) {
   return api(`${base}/course-curricula/${encodeURIComponent(curriculumId)}`, { method: 'DELETE' });
 }
 
+export function createCentralQuestion(payload) {
+  return api(`${base}/content-bank/questions`, { method: 'POST', body: JSON.stringify(payload) });
+}
+
+export function createCentralNote(payload) {
+  return api(`${base}/content-bank/notes`, { method: 'POST', body: JSON.stringify(payload) });
+}
+
+export function listCentralQuestions(filters = {}) {
+  return api(`${base}/content-bank/questions${toQuery(filters)}`);
+}
+
+export function getCentralQuestion(questionId) {
+  return api(`${base}/content-bank/questions/${encodeURIComponent(questionId)}`);
+}
+
+export function updateCentralQuestion(questionId, payload) {
+  return api(`${base}/content-bank/questions/${encodeURIComponent(questionId)}`, { method: 'PATCH', body: JSON.stringify(payload) });
+}
+
+export function listCentralNotes(filters = {}) {
+  return api(`${base}/content-bank/notes${toQuery(filters)}`);
+}
+
+export function getCentralNote(noteId) {
+  return api(`${base}/content-bank/notes/${encodeURIComponent(noteId)}`);
+}
+
+export function updateCentralNote(noteId, payload) {
+  return api(`${base}/content-bank/notes/${encodeURIComponent(noteId)}`, { method: 'PATCH', body: JSON.stringify(payload) });
+}
+
+export function listCurriculumOptions(courseId) {
+  return api(`${base}/content-bank/courses/${encodeURIComponent(courseId)}/curriculum-options`);
+}
+
+export function listQuestionAssignments(questionId) {
+  return api(`${base}/content-bank/questions/${encodeURIComponent(questionId)}/assignments`);
+}
+
+export function listNoteAssignments(noteId) {
+  return api(`${base}/content-bank/notes/${encodeURIComponent(noteId)}/assignments`);
+}
+
+export function createQuestionAssignments(questionId, assignments) {
+  return api(`${base}/content-bank/questions/${encodeURIComponent(questionId)}/assignments`, {
+    method: 'POST', body: JSON.stringify({ assignments })
+  });
+}
+
+export function createNoteAssignments(noteId, assignments) {
+  return api(`${base}/content-bank/notes/${encodeURIComponent(noteId)}/assignments`, {
+    method: 'POST', body: JSON.stringify({ assignments })
+  });
+}
+
+export function setQuestionAssignmentActive(assignmentId, active) {
+  return api(`${base}/content-bank/question-assignments/${encodeURIComponent(assignmentId)}`, {
+    method: 'PATCH', body: JSON.stringify({ active })
+  });
+}
+
+export function setNoteAssignmentActive(assignmentId, active) {
+  return api(`${base}/content-bank/note-assignments/${encodeURIComponent(assignmentId)}`, {
+    method: 'PATCH', body: JSON.stringify({ active })
+  });
+}
+
+export function removeQuestionAssignment(assignmentId) {
+  return api(`${base}/content-bank/question-assignments/${encodeURIComponent(assignmentId)}`, { method: 'DELETE' });
+}
+
+export function removeNoteAssignment(assignmentId) {
+  return api(`${base}/content-bank/note-assignments/${encodeURIComponent(assignmentId)}`, { method: 'DELETE' });
+}
+
+export function listExamMappings(filters = {}) {
+  return api(`${base}/exam-mappings${toQuery(filters)}`);
+}
+
+export function createExamMapping(payload) {
+  return api(`${base}/exam-mappings`, { method: 'POST', body: JSON.stringify(payload) });
+}
+
+export function updateExamMapping(mappingId, payload) {
+  return api(`${base}/exam-mappings/${encodeURIComponent(mappingId)}`, { method: 'PATCH', body: JSON.stringify(payload) });
+}
+
+export function deactivateExamMapping(mappingId) {
+  return api(`${base}/exam-mappings/${encodeURIComponent(mappingId)}`, { method: 'DELETE' });
+}
+
+export function listLegacyExamModules(courseId) {
+  return api(`${base}/exam-mappings/options/courses/${encodeURIComponent(courseId)}/modules`);
+}
+
+export function listLegacyExamChapters(courseId, moduleId) {
+  return api(`${base}/exam-mappings/options/courses/${encodeURIComponent(courseId)}/modules/${encodeURIComponent(moduleId)}/chapters`);
+}
+
+export function getLegacyExamQuestionCount(courseId, moduleId, chapterId) {
+  return api(`${base}/exam-mappings/options/courses/${encodeURIComponent(courseId)}/modules/${encodeURIComponent(moduleId)}/chapters/${encodeURIComponent(chapterId)}/question-count`);
+}
+
 function toQuery(filters) {
   const query = new URLSearchParams();
   Object.entries(filters).forEach(([key, value]) => {

@@ -34,7 +34,7 @@ export default function Dashboard({ profile, courses, loading, onNavigate }) {
           title="Continue learning"
           action={<button type="button" className="secondary-action" onClick={() => onNavigate('courses')}>My Courses</button>}
         >
-          <p className="muted">Open My Courses to view modules, chapters and published notes.</p>
+          <p className="muted">Open My Courses to view subjects, chapters, notes, and practice questions.</p>
         </InfoCard>
       )}
     </div>

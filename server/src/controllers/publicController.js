@@ -1,4 +1,4 @@
-﻿import { Course } from '../models/Course.js';
+import { Course } from '../models/Course.js';
 import { InstituteProfile } from '../models/InstituteProfile.js';
 import { Lead } from '../models/Lead.js';
 import {
@@ -115,9 +115,11 @@ async function createOrUpdateLead({ body, requestType, requiredFields, activityM
   let lead = await Lead.findOne({ phone });
 
   if (lead) {
-    lead.name = name || lead.name;
-    lead.email = email || lead.email;
-    lead.interestedCourse = body.interestedCourse ? interestedCourse : lead.interestedCourse;
+    // Public submissions must never overwrite details an admin already verified (name, email,
+    // course, status). They only add a timeline entry and fill in blanks.
+    if (!lead.name && name) lead.name = name;
+    if (!lead.email && email) lead.email = email;
+    if (!lead.interestedCourse) lead.interestedCourse = interestedCourse;
     lead.source = lead.source || 'Website';
     lead.requestType = requestType;
     lead.message = message || lead.message;
@@ -130,9 +132,9 @@ async function createOrUpdateLead({ body, requestType, requiredFields, activityM
     lead.metadata = {
       ...(lead.metadata || {}),
       publicSource: 'Website',
-      guardianName: guardianName || lead.metadata?.guardianName || '',
-      whatsapp: whatsapp || lead.metadata?.whatsapp || '',
-      address: address || lead.metadata?.address || ''
+      guardianName: lead.metadata?.guardianName || guardianName,
+      whatsapp: lead.metadata?.whatsapp || whatsapp,
+      address: lead.metadata?.address || address
     };
     await lead.save();
   } else {

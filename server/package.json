@@ -10,19 +10,31 @@
     "seed:courses": "node src/seedCourses.js",
     "seed:course-slugs": "node src/seedCourseSlugs.js",
     "audit:student-portal": "node src/scripts/studentPortalReadinessAudit.js",
-    "audit:legacy-examapp-content": "node src/scripts/auditLegacyExamAppContent.js"
+    "audit:legacy-examapp-content": "node src/scripts/auditLegacyExamAppContent.js",
+    "migrate:content-assignments": "node src/scripts/migrateLegacySharedContentAssignments.js",
+    "cleanup:java-seed": "node src/scripts/cleanupPreviousJavaSeed.js",
+    "verify:content-architecture": "node src/scripts/verifyStudentContentArchitecture.js",
+    "test:content-runtime": "node src/tests/studentContentRuntime.test.js",
+    "test:auth": "node src/tests/adminAuth.test.js",
+    "test": "npm run test:auth && npm run test:content-runtime",
+    "verify:release-archive": "node src/scripts/verifyReleaseArchive.js",
+    "verify:unified-learning": "node src/scripts/verifyUnifiedLearningNavigation.js",
+    "report:exam-mapping-setup": "node src/scripts/reportExamMappingSetup.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
     "cors": "^2.8.6",
     "dotenv": "^16.6.1",
     "express": "^4.22.2",
+    "express-async-errors": "^3.1.1",
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^8.24.1",
     "openai": "^4.56.0"
   },
   "devDependencies": {
-    "nodemon": "^3.1.14"
+    "mongodb-memory-server": "^11.2.0",
+    "nodemon": "^3.1.14",
+    "supertest": "^7.2.2"
   },
   "description": "",
   "main": "index.js",

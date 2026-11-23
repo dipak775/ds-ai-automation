@@ -2,7 +2,7 @@ import React from "react";
 import { useState } from 'react';
 
 export default function Login({ onLogin }) {
-  const [form, setForm] = useState({ email: 'admin@dsinstitute.com', password: 'admin123' });
+  const [form, setForm] = useState({ email: '', password: '' });
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 

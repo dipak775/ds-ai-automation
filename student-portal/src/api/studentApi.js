@@ -1,6 +1,6 @@
 import { clearStudentSession, getStudentToken, setStudentSession } from '../auth/studentSession.js';
 
-const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api/v1/student';
+const apiBaseUrl = String(import.meta.env.VITE_API_BASE_URL || '/api/v1/student').replace(/\/+$/, '');
 
 export async function loginStudent(credentials) {
   const data = await request('/auth/login', {
@@ -23,22 +23,6 @@ export function getMyCourses() {
   return request('/courses');
 }
 
-export function getCourseModules(courseId) {
-  return request(`/courses/${encodeURIComponent(courseId)}/modules`);
-}
-
-export function getModuleChapters(courseId, moduleId) {
-  return request(`/courses/${encodeURIComponent(courseId)}/modules/${encodeURIComponent(moduleId)}/chapters`);
-}
-
-export function getChapterNotes(courseId, moduleId, chapterId) {
-  return request(`/courses/${encodeURIComponent(courseId)}/modules/${encodeURIComponent(moduleId)}/chapters/${encodeURIComponent(chapterId)}/notes`);
-}
-
-export function getNote(courseId, moduleId, chapterId, noteId) {
-  return request(`/courses/${encodeURIComponent(courseId)}/modules/${encodeURIComponent(moduleId)}/chapters/${encodeURIComponent(chapterId)}/notes/${encodeURIComponent(noteId)}`);
-}
-
 export function getSharedCurriculumCourses() {
   return request('/shared-curriculum/courses');
 }
@@ -59,20 +43,8 @@ export function getSharedCurriculumChapter(chapterId) {
   return request(`/shared-curriculum/chapters/${encodeURIComponent(chapterId)}`);
 }
 
-export function getSharedCurriculumChapterNotes(chapterId, filters = {}) {
-  return request(`/shared-curriculum/chapters/${encodeURIComponent(chapterId)}/notes${toQuery(filters, ['page', 'limit', 'search', 'sortBy', 'sortOrder'])}`);
-}
-
-export function getSharedCurriculumNote(noteId) {
-  return request(`/shared-curriculum/notes/${encodeURIComponent(noteId)}`);
-}
-
-export function getSharedCurriculumChapterQuestions(chapterId, filters = {}) {
-  return request(`/shared-curriculum/chapters/${encodeURIComponent(chapterId)}/questions${toQuery(filters, ['page', 'limit', 'search', 'questionType', 'difficulty', 'tags', 'sortBy', 'sortOrder'])}`);
-}
-
-export function getSharedCurriculumQuestion(questionId) {
-  return request(`/shared-curriculum/questions/${encodeURIComponent(questionId)}`);
+export function getCourseChapterContent(courseId, subjectId, chapterId) {
+  return request(`/learning/courses/${encodeURIComponent(courseId)}/subjects/${encodeURIComponent(subjectId)}/chapters/${encodeURIComponent(chapterId)}/content`);
 }
 
 export function startExam(payload) {
@@ -80,7 +52,7 @@ export function startExam(payload) {
     method: 'POST',
     body: {
       courseId: payload.courseId,
-      moduleId: payload.moduleId,
+      subjectId: payload.subjectId,
       chapterId: payload.chapterId,
       questionCount: payload.questionCount
     }

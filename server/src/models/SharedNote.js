@@ -2,9 +2,12 @@ import mongoose from 'mongoose';
 
 const sharedNoteSchema = new mongoose.Schema(
   {
-    subject: { type: mongoose.Schema.Types.ObjectId, ref: 'LearningSubject', required: true, index: true },
-    chapter: { type: mongoose.Schema.Types.ObjectId, ref: 'LearningChapter', required: true, index: true },
+    // Optional legacy ownership. New content is located through NoteAssignment.
+    subject: { type: mongoose.Schema.Types.ObjectId, ref: 'LearningSubject', index: true },
+    chapter: { type: mongoose.Schema.Types.ObjectId, ref: 'LearningChapter', index: true },
     title: { type: String, required: true, trim: true, maxlength: 180 },
+    summary: { type: String, default: '', trim: true, maxlength: 2000 },
+    codeExamples: { type: String, default: '', maxlength: 50000 },
     content: { type: String, required: true, maxlength: 100000 },
     published: { type: Boolean, default: false },
     active: { type: Boolean, default: true },

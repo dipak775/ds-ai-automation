@@ -42,6 +42,11 @@ export function corsOptions() {
 
 export function rateLimit({ windowMs, max, message }) {
   const hits = new Map();
+  const sweeper = setInterval(() => {
+    const now = Date.now();
+    for (const [key, value] of hits) if (value.resetAt <= now) hits.delete(key);
+  }, Math.max(windowMs, 60 * 1000));
+  sweeper.unref?.();
 
   return function rateLimitMiddleware(req, res, next) {
     const now = Date.now();

@@ -1,5 +1,8 @@
 # Dependencies
 node_modules/
+server/.cache/
+.npm-cache/
+*/.npm-cache/
 */node_modules/
 
 # Environment and secrets
@@ -23,6 +26,10 @@ dist/
 build/
 */dist/
 */build/
+coverage/
+test-results/
+playwright-report/
+.nyc_output/
 
 # Logs and runtime output
 *.log
@@ -46,3 +53,4 @@ desktop.ini
 # Local generated packages
 deployment-package/
 release/
+*.zip

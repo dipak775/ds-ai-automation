@@ -7,6 +7,7 @@ import { ExamAttempt } from '../models/ExamAttempt.js';
 import { Question } from '../models/Question.js';
 import { Result } from '../models/Result.js';
 import { isAccessWindowValid } from '../middleware/studentAccess.js';
+import { resolveCanonicalExamMapping, resolveLegacyExamMapping } from '../services/examChapterMappingService.js';
 import {
   serializeMinimalChapter,
   serializeMinimalCourse,
@@ -92,6 +93,8 @@ function serializeExamPayload(attempt, questions, context = {}) {
     ...(context.course ? { course: serializeMinimalCourse(context.course) } : {}),
     ...(context.module ? { module: serializeMinimalModule(context.module) } : {}),
     ...(context.chapter ? { chapter: serializeMinimalChapter(context.chapter) } : {}),
+    ...(context.subject ? { subject: { id: context.subject._id?.toString?.() || String(context.subject.id || ''), title: context.subject.title || '' } } : {}),
+    ...(context.learningChapter ? { learningChapter: serializeMinimalChapter(context.learningChapter) } : {}),
     startedAt: attempt.startedAt,
     expiresAt: attempt.expiresAt,
     totalQuestions: questions.length,
@@ -101,17 +104,28 @@ function serializeExamPayload(attempt, questions, context = {}) {
 }
 
 export async function startExam(req, res) {
-  const { courseId, moduleId, chapterId } = req.body || {};
-  if (!validateIds(res, { courseId, moduleId, chapterId })) return;
+  const { courseId, subjectId, chapterId } = req.body || {};
+  if (!validateIds(res, { courseId, subjectId, chapterId })) return;
+
+  const resolvedMapping = await resolveCanonicalExamMapping({
+    courseId,
+    subjectId,
+    learningChapterId: chapterId,
+    requireQuestions: true,
+    requireActiveCanonicalHierarchy: true
+  });
+  if (!resolvedMapping) return res.status(404).json({ message: 'No valid exam mapping exists for this chapter' });
 
   const context = await loadExamContext({
     studentId: req.student._id,
     courseId,
-    moduleId,
-    chapterId
+    moduleId: resolvedMapping.module._id,
+    chapterId: resolvedMapping.legacyChapter._id
   });
 
   if (context.status) return res.status(context.status).json({ message: context.message });
+  context.subject = { _id: subjectId };
+  context.learningChapter = { _id: chapterId };
 
   const now = new Date();
   await ExamAttempt.updateMany(
@@ -120,6 +134,8 @@ export async function startExam(req, res) {
       course: context.course._id,
       module: context.module._id,
       chapter: context.chapter._id,
+      canonicalSubject: subjectId,
+      canonicalChapter: chapterId,
       status: 'InProgress',
       expiresAt: { $lt: now }
     },
@@ -131,6 +147,8 @@ export async function startExam(req, res) {
     course: context.course._id,
     module: context.module._id,
     chapter: context.chapter._id,
+    canonicalSubject: subjectId,
+    canonicalChapter: chapterId,
     status: 'InProgress',
     expiresAt: { $gte: now }
   }).select('startedAt expiresAt status');
@@ -163,6 +181,8 @@ export async function startExam(req, res) {
       course: context.course._id,
       module: context.module._id,
       chapter: context.chapter._id,
+      canonicalSubject: subjectId,
+      canonicalChapter: chapterId,
       questionIds: selectedQuestions.map((question) => question._id),
       answerSnapshot: selectedQuestions.map((question) => ({
         questionId: question._id,
@@ -210,7 +230,21 @@ export async function getAttemptQuestions(req, res) {
   const questions = Array.isArray(attempt.presentationSnapshot) ? attempt.presentationSnapshot.map(serializeAttemptQuestion) : [];
   if (!questions.length) return res.status(404).json({ message: 'Exam questions are not available for this attempt' });
 
-  res.json(serializeExamPayload(attempt, questions));
+  let canonical = null;
+  if (attempt.canonicalSubject && attempt.canonicalChapter) {
+    canonical = {
+      subject: { _id: attempt.canonicalSubject },
+      learningChapter: { _id: attempt.canonicalChapter }
+    };
+  } else {
+    const mapped = await resolveLegacyExamMapping({
+      courseId: attempt.course,
+      moduleId: attempt.module,
+      legacyChapterId: attempt.chapter
+    });
+    if (mapped) canonical = { subject: mapped.mapping.subject, learningChapter: mapped.mapping.learningChapter };
+  }
+  res.json(serializeExamPayload(attempt, questions, canonical || {}));
 }
 
 export async function submitExam(req, res) {
@@ -294,7 +328,12 @@ export async function submitExam(req, res) {
     return res.json({ result: serializeStudentResult(populated) });
   } catch (error) {
     if (error?.code === 11000) return res.status(409).json({ message: 'Result already exists for this attempt' });
-    return res.status(500).json({ message: 'Unable to save result' });
+    // Roll the attempt back so the student is not left with a finalized attempt and no result.
+    await ExamAttempt.updateOne(
+      { _id: finalized._id, status: 'Submitted' },
+      { $set: { status: 'InProgress' }, $unset: { submittedAt: '' } }
+    ).catch(() => {});
+    return res.status(500).json({ message: 'Unable to save result. Please submit again.' });
   }
 }
 

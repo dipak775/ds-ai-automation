@@ -1,32 +1,19 @@
-import { Student } from '../models/Student.js';
+import mongoose from 'mongoose';
 import { Course } from '../models/Course.js';
+import { Enrollment } from '../models/Enrollment.js';
+import { ExamAttempt } from '../models/ExamAttempt.js';
+import { Payment } from '../models/Payment.js';
+import { Result } from '../models/Result.js';
+import { Student } from '../models/Student.js';
+import { StudentAccount } from '../models/StudentAccount.js';
+import { getCertificateEligibility, getCertificateId, getFeeStatus } from '../utils/certificate.js';
+import { httpError, pick } from '../utils/pick.js';
 
-function getFeeStatus(totalFee, paidAmount) {
-  if (totalFee > 0 && paidAmount >= totalFee) return 'Paid';
-  if (paidAmount > 0) return 'Partial';
-  return 'Pending';
-}
-
-function getCertificateEligibility(student) {
-  const totalFee = student.totalFee || 0;
-  const paidAmount = student.paidAmount || 0;
-  const checks = {
-    courseCompleted: student.status === 'Completed',
-    examPassed: ['Passed', 'Completed'].includes(student.examStatus),
-    attendanceOk: (student.attendancePercentage || 0) >= 80,
-    paymentCompleted: student.feeStatus === 'Paid' || (totalFee > 0 && paidAmount >= totalFee)
-  };
-
-  return {
-    checks,
-    eligible: Object.values(checks).every(Boolean),
-    dueAmount: Math.max(totalFee - paidAmount, 0)
-  };
-}
-
-function getCertificateId(student) {
-  return `DSCI-${String(student._id).slice(-6).toUpperCase()}`;
-}
+const STUDENT_FIELDS = [
+  'name', 'guardianName', 'phone', 'whatsapp', 'email', 'photoUrl', 'address', 'courseId', 'course',
+  'courseDuration', 'batchTiming', 'admissionDate', 'completionDate', 'totalFee', 'attendancePercentage',
+  'examStatus', 'nextFollowUpDate', 'followUpStatus', 'status'
+];
 
 function getGrade(student) {
   const attendance = Number(student.attendancePercentage || 0);
@@ -49,25 +36,30 @@ function getCourseDurationMap(courses) {
 }
 
 function normalizeStudentPayload(body, existingStudent) {
-  const totalFee = body.totalFee ?? existingStudent?.totalFee ?? 0;
-  const paidAmount = body.paidAmount ?? existingStudent?.paidAmount ?? 0;
-  const payload = {
-    ...body,
-    paidAmount,
-    feeStatus: getFeeStatus(Number(totalFee || 0), Number(paidAmount || 0))
-  };
+  const payload = pick(body, STUDENT_FIELDS);
+  const totalFee = Number(payload.totalFee ?? existingStudent?.totalFee ?? 0) || 0;
+  // paidAmount is owned by the Payments module; keep the stored value and only re-derive the status.
+  const paidAmount = existingStudent?.paidAmount ?? 0;
+  payload.feeStatus = getFeeStatus(totalFee, paidAmount);
 
   for (const field of ['admissionDate', 'completionDate', 'nextFollowUpDate']) {
-    if (payload[field] === '') {
-      payload[field] = undefined;
-    }
+    if (payload[field] === '') payload[field] = undefined;
   }
 
-  if (payload.courseId === '') {
-    payload.courseId = undefined;
+  if (payload.courseId === '') payload.courseId = undefined;
+  if (payload.attendancePercentage !== undefined) {
+    const attendance = Number(payload.attendancePercentage);
+    if (!Number.isFinite(attendance) || attendance < 0 || attendance > 100) {
+      throw httpError(400, 'Attendance must be between 0 and 100');
+    }
+    payload.attendancePercentage = attendance;
   }
 
   return payload;
+}
+
+function assertId(id) {
+  if (!mongoose.Types.ObjectId.isValid(id)) throw httpError(400, 'Invalid student id');
 }
 
 export async function listStudents(req, res) {
@@ -82,6 +74,7 @@ export async function createStudent(req, res) {
 }
 
 export async function updateStudent(req, res) {
+  assertId(req.params.id);
   const existingStudent = await Student.findById(req.params.id);
 
   if (!existingStudent) return res.status(404).json({ message: 'Student not found' });
@@ -96,9 +89,19 @@ export async function updateStudent(req, res) {
 }
 
 export async function deleteStudent(req, res) {
+  assertId(req.params.id);
   const student = await Student.findByIdAndDelete(req.params.id);
 
   if (!student) return res.status(404).json({ message: 'Student not found' });
+
+  // Remove dependent records so no orphaned payments, portal logins or enrollments remain.
+  await Promise.all([
+    Payment.deleteMany({ student: student._id }),
+    Enrollment.deleteMany({ student: student._id }),
+    StudentAccount.deleteMany({ student: student._id }),
+    ExamAttempt.deleteMany({ student: student._id }),
+    Result.deleteMany({ student: student._id })
+  ]);
   res.json({ message: 'Student deleted' });
 }
 
@@ -140,27 +143,36 @@ export async function certificateReport(req, res) {
 }
 
 export async function verifyCertificate(req, res) {
-  const certificateId = String(req.params.certificateId || '').toUpperCase();
-  const [students, courses] = await Promise.all([
-    Student.find().select('name course courseDuration completionDate status examStatus attendancePercentage totalFee paidAmount feeStatus createdAt updatedAt'),
-    Course.find().select('title name duration')
+  const certificateId = String(req.params.certificateId || '').trim().toUpperCase();
+  const match = certificateId.match(/^DSCI-([0-9A-F]{6})$/);
+
+  const notFound = () => res.status(404).json({
+    certificateId,
+    status: 'Not Found',
+    message: 'Certificate not found or invalid.'
+  });
+
+  if (!match) return notFound();
+
+  // Match on the ID suffix in the database instead of loading every student.
+  const candidates = await Student.aggregate([
+    { $addFields: { idText: { $toString: '$_id' } } },
+    { $match: { $expr: { $eq: [{ $toUpper: { $substrCP: ['$idText', 18, 6] } }, match[1]] } } },
+    { $project: { idText: 0 } },
+    { $limit: 2 }
   ]);
+
+  // An ambiguous short ID must never validate someone else's certificate.
+  if (candidates.length !== 1) return notFound();
+  const student = candidates[0];
+
+  const courses = await Course.find().select('title name duration');
   const courseDurations = getCourseDurationMap(courses);
-  const student = students.find((entry) => getCertificateId(entry) === certificateId);
-
-  if (!student) {
-    return res.status(404).json({
-      certificateId,
-      status: 'Not Found',
-      message: 'Certificate not found or invalid.'
-    });
-  }
-
   const eligibility = getCertificateEligibility(student);
   const courseDuration = courseDurations.get(String(student.course || '').trim().toLowerCase()) || student.courseDuration || '';
 
   res.json({
-    certificateId,
+    certificateId: getCertificateId(student),
     studentName: student.name,
     courseName: student.course,
     courseDuration,

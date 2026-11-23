@@ -3,26 +3,17 @@ import { getExamAttemptQuestions, getExamAttemptStatus, getMyCourses, getProfile
 import { clearSavedAttempt, clearStudentSession, getSavedAttempt, getStudentSession, subscribeToStudentAuth } from './auth/studentSession.js';
 import AppShell from './components/AppShell.jsx';
 import StateBlock from './components/StateBlock.jsx';
-import Chapters from './pages/Chapters.jsx';
 import Courses from './pages/Courses.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import ActiveExam from './pages/ActiveExam.jsx';
 import ExamInstructions from './pages/ExamInstructions.jsx';
 import ExamResultSummary from './pages/ExamResultSummary.jsx';
 import Login from './pages/Login.jsx';
-import Modules from './pages/Modules.jsx';
-import NoteDetail from './pages/NoteDetail.jsx';
-import Notes from './pages/Notes.jsx';
 import Profile from './pages/Profile.jsx';
 import ResultDetail from './pages/ResultDetail.jsx';
 import Results from './pages/Results.jsx';
 import SharedCurriculumChapter from './pages/SharedCurriculumChapter.jsx';
 import SharedCurriculumCourse from './pages/SharedCurriculumCourse.jsx';
-import SharedCurriculumCourses from './pages/SharedCurriculumCourses.jsx';
-import SharedCurriculumNoteDetail from './pages/SharedCurriculumNoteDetail.jsx';
-import SharedCurriculumNotes from './pages/SharedCurriculumNotes.jsx';
-import SharedCurriculumQuestionDetail from './pages/SharedCurriculumQuestionDetail.jsx';
-import SharedCurriculumQuestions from './pages/SharedCurriculumQuestions.jsx';
 import SharedCurriculumSubject from './pages/SharedCurriculumSubject.jsx';
 
 export default function App() {
@@ -129,7 +120,7 @@ export default function App() {
         return;
       }
       const questionsData = await getExamAttemptQuestions(saved.attemptId);
-      const context = contextFromSavedAttempt(saved, courseRows);
+      const context = contextFromSavedAttempt(saved, courseRows, questionsData);
       setActiveExam({
         attempt: questionsData,
         context,
@@ -169,11 +160,7 @@ export default function App() {
         courses,
         coursesLoading: loading.courses,
         navigate,
-        openCourse: (enrollment) => navigate('modules', { course: enrollment.course }),
-        openModule: (module) => navigate('chapters', { course: selected.course, module }),
-        openChapter: (chapter) => navigate('notes', { course: selected.course, module: selected.module, chapter }),
-        openNote: (note) => navigate('note', { course: selected.course, module: selected.module, chapter: selected.chapter, note }),
-        startExam: (chapter) => navigate('exam-instructions', { course: selected.course, module: selected.module, chapter }),
+        openCourse: (enrollment) => navigate('course-content', { course: enrollment.course }),
         setActiveExam: (attempt, context) => {
           setSubmittedResult(null);
           setExpiredMessage('');
@@ -204,43 +191,19 @@ function renderRoute(route, selected, context) {
   if (route.view === 'profile') return <Profile profile={context.profile} loading={context.coursesLoading} />;
   if (route.view === 'results') return <Results onNavigate={context.navigate} />;
   if (route.view === 'result') return <ResultDetail resultSummary={selected.result} resultId={route.params.resultId} onNavigate={context.navigate} />;
-  if (route.view === 'shared-curriculum') return <SharedCurriculumCourses onNavigate={context.navigate} />;
-  if (route.view === 'shared-course' && route.params.courseId) {
+  if (route.view === 'course-content' && route.params.courseId) {
     return <SharedCurriculumCourse courseId={route.params.courseId} onNavigate={context.navigate} />;
   }
-  if (route.view === 'shared-subject' && route.params.courseId && route.params.subjectId) {
+  if (route.view === 'subject-content' && route.params.courseId && route.params.subjectId) {
     return <SharedCurriculumSubject courseId={route.params.courseId} subjectId={route.params.subjectId} onNavigate={context.navigate} />;
   }
-  if (route.view === 'shared-chapter' && route.params.chapterId) {
-    return <SharedCurriculumChapter chapterId={route.params.chapterId} onNavigate={context.navigate} />;
-  }
-  if (route.view === 'shared-notes' && route.params.chapterId) {
-    return <SharedCurriculumNotes chapterId={route.params.chapterId} onNavigate={context.navigate} />;
-  }
-  if (route.view === 'shared-note' && route.params.noteId) {
-    return <SharedCurriculumNoteDetail noteId={route.params.noteId} onNavigate={context.navigate} />;
-  }
-  if (route.view === 'shared-questions' && route.params.chapterId) {
-    return <SharedCurriculumQuestions chapterId={route.params.chapterId} onNavigate={context.navigate} />;
-  }
-  if (route.view === 'shared-question' && route.params.questionId) {
-    return <SharedCurriculumQuestionDetail questionId={route.params.questionId} onNavigate={context.navigate} />;
+  if (route.view === 'chapter-content' && route.params.courseId && route.params.subjectId && route.params.chapterId) {
+    return <SharedCurriculumChapter courseId={route.params.courseId} subjectId={route.params.subjectId} chapterId={route.params.chapterId} onNavigate={context.navigate} />;
   }
   if (route.view === 'courses') return <Courses courses={context.courses} loading={context.coursesLoading} onOpenCourse={context.openCourse} />;
-  if (route.view === 'modules' && selected.course) {
-    return <Modules course={selected.course} onNavigate={context.navigate} onOpenModule={context.openModule} />;
-  }
-  if (route.view === 'chapters' && selected.course && selected.module) {
-    return <Chapters course={selected.course} module={selected.module} enrollment={selected.enrollment} onNavigate={context.navigate} onOpenChapter={context.openChapter} onStartExam={context.startExam} />;
-  }
-  if (route.view === 'notes' && selected.course && selected.module && selected.chapter) {
-    return <Notes course={selected.course} module={selected.module} chapter={selected.chapter} onNavigate={context.navigate} onOpenNote={context.openNote} />;
-  }
-  if (route.view === 'note' && selected.course && selected.module && selected.chapter && selected.note) {
-    return <NoteDetail course={selected.course} module={selected.module} chapter={selected.chapter} noteSummary={selected.note} onNavigate={context.navigate} />;
-  }
-  if (route.view === 'exam-instructions' && selected.course && selected.module && selected.chapter) {
-    return <ExamInstructions course={selected.course} module={selected.module} chapter={selected.chapter} onNavigate={context.navigate} onExamReady={context.setActiveExam} />;
+  if (route.view === 'legacy-learning-deprecated') return <LegacyLearningRedirect courseId={route.params.courseId} onNavigate={context.navigate} />;
+  if (route.view === 'exam-instructions' && route.params.courseId && route.params.subjectId && route.params.chapterId) {
+    return <ExamInstructions {...route.params} onNavigate={context.navigate} onExamReady={context.setActiveExam} />;
   }
   if (route.view === 'active-exam' && context.activeExam) {
     return <ActiveExam attempt={context.activeExam.attempt} context={context.activeExam.context} restoredAnswers={context.activeExam.restoredAnswers} onSubmitted={context.onExamSubmitted} onExpired={context.onExamExpired} onNavigate={context.navigate} />;
@@ -270,43 +233,38 @@ function parseHash() {
   if (parts[0] === 'results' && parts.length === 2) return { view: 'result', params: { resultId: decodeURIComponent(parts[1]) } };
   if (parts[0] === 'exams' && parts.length === 2) return { view: 'active-exam', params: { attemptId: decodeURIComponent(parts[1]) } };
   if (parts[0] === 'exam-submitted') return { view: 'exam-submitted', params: {} };
-  if (parts[0] === 'shared-curriculum' && parts.length === 1) return { view: 'shared-curriculum', params: {} };
+  if (parts[0] === 'shared-curriculum' && parts.length === 1) return { view: 'courses', params: {} };
   if (parts[0] === 'shared-curriculum' && parts[1] === 'courses' && parts.length === 3) {
-    return { view: 'shared-course', params: { courseId: decodeURIComponent(parts[2]) } };
+    return { view: 'course-content', params: { courseId: decodeURIComponent(parts[2]) } };
   }
   if (parts[0] === 'shared-curriculum' && parts[1] === 'courses' && parts[3] === 'subjects' && parts.length === 5) {
-    return { view: 'shared-subject', params: { courseId: decodeURIComponent(parts[2]), subjectId: decodeURIComponent(parts[4]) } };
+    return { view: 'subject-content', params: { courseId: decodeURIComponent(parts[2]), subjectId: decodeURIComponent(parts[4]) } };
   }
-  if (parts[0] === 'shared-curriculum' && parts[1] === 'chapters' && parts.length === 3) {
-    return { view: 'shared-chapter', params: { chapterId: decodeURIComponent(parts[2]) } };
-  }
-  if (parts[0] === 'shared-curriculum' && parts[1] === 'chapters' && parts[3] === 'notes' && parts.length === 4) {
-    return { view: 'shared-notes', params: { chapterId: decodeURIComponent(parts[2]) } };
-  }
-  if (parts[0] === 'shared-curriculum' && parts[1] === 'notes' && parts.length === 3) {
-    return { view: 'shared-note', params: { noteId: decodeURIComponent(parts[2]) } };
-  }
-  if (parts[0] === 'shared-curriculum' && parts[1] === 'chapters' && parts[3] === 'questions' && parts.length === 4) {
-    return { view: 'shared-questions', params: { chapterId: decodeURIComponent(parts[2]) } };
-  }
-  if (parts[0] === 'shared-curriculum' && parts[1] === 'questions' && parts.length === 3) {
-    return { view: 'shared-question', params: { questionId: decodeURIComponent(parts[2]) } };
+  if (parts[0] === 'shared-curriculum' && parts[1] === 'courses' && parts[3] === 'subjects' && parts[5] === 'chapters' && parts.length === 7) {
+    return { view: 'chapter-content', params: { courseId: decodeURIComponent(parts[2]), subjectId: decodeURIComponent(parts[4]), chapterId: decodeURIComponent(parts[6]) } };
   }
   if (parts[0] === 'courses' && parts.length === 1) return { view: 'courses', params: {} };
+  if (parts[0] === 'courses' && parts.length === 2) return { view: 'course-content', params: { courseId: decodeURIComponent(parts[1]) } };
+  if (parts[0] === 'courses' && parts[2] === 'subjects' && parts.length === 4) {
+    return { view: 'subject-content', params: { courseId: decodeURIComponent(parts[1]), subjectId: decodeURIComponent(parts[3]) } };
+  }
+  if (parts[0] === 'courses' && parts[2] === 'subjects' && parts[4] === 'chapters' && parts.length === 6) {
+    return { view: 'chapter-content', params: { courseId: decodeURIComponent(parts[1]), subjectId: decodeURIComponent(parts[3]), chapterId: decodeURIComponent(parts[5]) } };
+  }
   if (parts[0] === 'courses' && parts[2] === 'modules' && parts.length === 3) {
-    return { view: 'modules', params: { courseId: decodeURIComponent(parts[1]) } };
+    return { view: 'legacy-learning-deprecated', params: { courseId: decodeURIComponent(parts[1]) } };
   }
   if (parts[0] === 'courses' && parts[2] === 'modules' && parts[4] === 'chapters' && parts.length === 5) {
-    return { view: 'chapters', params: { courseId: decodeURIComponent(parts[1]), moduleId: decodeURIComponent(parts[3]) } };
+    return { view: 'legacy-learning-deprecated', params: { courseId: decodeURIComponent(parts[1]) } };
   }
   if (parts[0] === 'courses' && parts[2] === 'modules' && parts[4] === 'chapters' && parts[6] === 'notes' && parts.length === 7) {
-    return { view: 'notes', params: { courseId: decodeURIComponent(parts[1]), moduleId: decodeURIComponent(parts[3]), chapterId: decodeURIComponent(parts[5]) } };
+    return { view: 'legacy-learning-deprecated', params: { courseId: decodeURIComponent(parts[1]) } };
   }
   if (parts[0] === 'courses' && parts[2] === 'modules' && parts[4] === 'chapters' && parts[6] === 'notes' && parts.length === 8) {
-    return { view: 'note', params: { courseId: decodeURIComponent(parts[1]), moduleId: decodeURIComponent(parts[3]), chapterId: decodeURIComponent(parts[5]), noteId: decodeURIComponent(parts[7]) } };
+    return { view: 'legacy-learning-deprecated', params: { courseId: decodeURIComponent(parts[1]) } };
   }
-  if (parts[0] === 'courses' && parts[2] === 'modules' && parts[4] === 'chapters' && parts[6] === 'exam' && parts.length === 7) {
-    return { view: 'exam-instructions', params: { courseId: decodeURIComponent(parts[1]), moduleId: decodeURIComponent(parts[3]), chapterId: decodeURIComponent(parts[5]) } };
+  if (parts[0] === 'courses' && parts[2] === 'subjects' && parts[4] === 'chapters' && parts[6] === 'exam' && parts.length === 7) {
+    return { view: 'exam-instructions', params: { courseId: decodeURIComponent(parts[1]), subjectId: decodeURIComponent(parts[3]), chapterId: decodeURIComponent(parts[5]) } };
   }
   return { view: 'dashboard', params: {} };
 }
@@ -315,28 +273,30 @@ function routeToHash(view, params = {}) {
   if (view === 'profile') return '#/profile';
   if (view === 'results') return '#/results';
   if (view === 'result') return `#/results/${encodeURIComponent(params.result.id)}`;
-  if (view === 'shared-curriculum') return '#/shared-curriculum';
-  if (view === 'shared-course') return `#/shared-curriculum/courses/${encodeURIComponent(params.course.id)}`;
-  if (view === 'shared-subject') return `#/shared-curriculum/courses/${encodeURIComponent(params.course.id)}/subjects/${encodeURIComponent(params.subject.id)}`;
-  if (view === 'shared-chapter') return `#/shared-curriculum/chapters/${encodeURIComponent(params.chapter.id)}`;
-  if (view === 'shared-notes') return `#/shared-curriculum/chapters/${encodeURIComponent(params.chapter.id)}/notes`;
-  if (view === 'shared-note') return `#/shared-curriculum/notes/${encodeURIComponent(params.note.id)}`;
-  if (view === 'shared-questions') return `#/shared-curriculum/chapters/${encodeURIComponent(params.chapter.id)}/questions`;
-  if (view === 'shared-question') return `#/shared-curriculum/questions/${encodeURIComponent(params.question.id)}`;
   if (view === 'courses') return '#/courses';
-  if (view === 'modules') return `#/courses/${encodeURIComponent(params.course.id)}/modules`;
-  if (view === 'chapters') return `#/courses/${encodeURIComponent(params.course.id)}/modules/${encodeURIComponent(params.module.id)}/chapters`;
-  if (view === 'notes') return `#/courses/${encodeURIComponent(params.course.id)}/modules/${encodeURIComponent(params.module.id)}/chapters/${encodeURIComponent(params.chapter.id)}/notes`;
-  if (view === 'note') return `#/courses/${encodeURIComponent(params.course.id)}/modules/${encodeURIComponent(params.module.id)}/chapters/${encodeURIComponent(params.chapter.id)}/notes/${encodeURIComponent(params.note.id)}`;
-  if (view === 'exam-instructions') return `#/courses/${encodeURIComponent(params.course.id)}/modules/${encodeURIComponent(params.module.id)}/chapters/${encodeURIComponent(params.chapter.id)}/exam`;
+  if (view === 'course-content') return `#/courses/${encodeURIComponent(params.course.id)}`;
+  if (view === 'subject-content') return `#/courses/${encodeURIComponent(params.course.id)}/subjects/${encodeURIComponent(params.subject.id)}`;
+  if (view === 'chapter-content') return `#/courses/${encodeURIComponent(params.course.id)}/subjects/${encodeURIComponent(params.subject.id)}/chapters/${encodeURIComponent(params.chapter.id)}`;
+  if (view === 'exam-instructions') return `#/courses/${encodeURIComponent(params.course.id)}/subjects/${encodeURIComponent(params.subject.id)}/chapters/${encodeURIComponent(params.chapter.id)}/exam`;
   return '#/dashboard';
 }
 
-function contextFromSavedAttempt(saved, courses) {
+function LegacyLearningRedirect({ courseId, onNavigate }) {
+  useEffect(() => {
+    if (courseId) onNavigate('course-content', { course: { id: courseId } });
+  }, [courseId, onNavigate]);
+  return <StateBlock title={courseId ? 'Opening the current course…' : 'Legacy learning link retired'} text={courseId ? 'This bookmarked Module link now opens the canonical Course learning page.' : 'Return to My Courses to continue learning.'} />;
+}
+
+function contextFromSavedAttempt(saved, courses, attempt = {}) {
   const enrollment = courses.find((item) => item.course?.id === saved.courseId);
+  const subjectId = saved.subjectId || attempt.subject?.id;
+  const canonicalChapterId = saved.subjectId ? saved.chapterId : attempt.learningChapter?.id;
   return {
-    course: enrollment?.course || { id: saved.courseId, title: 'Course' },
-    module: { id: saved.moduleId, title: 'Module' },
-    chapter: { id: saved.chapterId, title: 'Chapter' }
+    course: enrollment?.course || { id: saved.courseId, title: saved.courseTitle || 'Course' },
+    subject: subjectId ? { id: subjectId, title: saved.subjectTitle || attempt.subject?.title || 'Subject' } : null,
+    // Legacy saved attempts retain moduleId and remain resumable even though new starts are canonical.
+    module: saved.moduleId ? { id: saved.moduleId, title: 'Module' } : null,
+    chapter: { id: canonicalChapterId || saved.chapterId, title: saved.chapterTitle || attempt.learningChapter?.title || 'Chapter' }
   };
 }

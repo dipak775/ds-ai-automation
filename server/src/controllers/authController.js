@@ -2,7 +2,8 @@ import jwt from 'jsonwebtoken';
 import { User } from '../models/User.js';
 
 function signToken(user) {
-  return jwt.sign({ id: user._id, role: user.role }, process.env.JWT_SECRET, {
+  return jwt.sign({ id: user._id.toString(), role: user.role }, process.env.JWT_SECRET, {
+    algorithm: 'HS256',
     expiresIn: '7d'
   });
 }
@@ -19,6 +20,7 @@ export async function login(req, res) {
   if (!user || !(await user.matchPassword(password))) {
     return res.status(401).json({ message: 'Invalid email or password' });
   }
+  if (user.active === false) return res.status(401).json({ message: 'Invalid email or password' });
 
   res.json({
     token: signToken(user),
