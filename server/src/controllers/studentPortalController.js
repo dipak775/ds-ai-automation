@@ -21,7 +21,7 @@ function signStudentToken(account) {
       tokenType: 'student'
     },
     process.env.JWT_SECRET,
-    { expiresIn: '8h' }
+    { algorithm: 'HS256', expiresIn: '8h' }
   );
 }
 

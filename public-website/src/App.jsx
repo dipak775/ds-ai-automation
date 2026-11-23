@@ -18,7 +18,7 @@ const heroSlides = [
   { src: '/images/project-web.png', alt: 'Web development project practice on a computer' }
 ];
 const navItems = [{ href: '/', label: 'Home' }, { href: '/courses', label: 'Courses' }, { href: '/about', label: 'About' }, { href: '/contact', label: 'Contact' }];
-const studentPortalUrl = (import.meta.env.VITE_STUDENT_PORTAL_URL || 'http://localhost:5176').replace(/\/+$/, '');
+const studentPortalUrl = (import.meta.env.VITE_STUDENT_PORTAL_URL || '/student').replace(/\/+$/, '');
 const fieldLabels = { name: 'Full name', phone: 'Phone number', email: 'Email', interestedCourse: 'Interested course', message: 'Message', preferredDate: 'Preferred date', preferredTime: 'Preferred time', guardianName: 'Guardian name', whatsapp: 'WhatsApp number', address: 'Address' };
 const heroFeatures = ['Practical Classes', 'Beginner Friendly', 'Free Demo Available'];
 // Real approved records should use: { id, studentName, courseName, reviewText, rating, photo, verified }.

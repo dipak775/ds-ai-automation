@@ -1,15 +1,13 @@
 import React from "react";
 import { useEffect, useMemo, useState } from 'react';
-import { api, clearSession, getToken, getUser, setSession } from './api/client.js';
+import { api, clearSession, getToken, getUser, setSession, subscribeToAuthChange } from './api/client.js';
 import AiTools from './pages/AiTools.jsx';
 import CertificateReport from './pages/CertificateReport.jsx';
 import Courses from './pages/Courses.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import Leads from './pages/Leads.jsx';
-import LearningContent from './pages/LearningContent.jsx';
 import Login from './pages/Login.jsx';
 import Payments from './pages/Payments.jsx';
-import PortalAccess from './pages/PortalAccess.jsx';
 import Results from './pages/Results.jsx';
 import SharedCurriculum from './pages/SharedCurriculum.jsx';
 import Students from './pages/Students.jsx';
@@ -20,11 +18,9 @@ const navItems = [
   { id: 'dashboard', label: 'Dashboard' },
   { id: 'courses', label: 'Courses' },
   { id: 'learning-content', label: 'Learning Content' },
-  { id: 'shared-curriculum', label: 'Shared Curriculum' },
   { id: 'testimonials', label: 'Testimonials' },
   { id: 'leads', label: 'Leads' },
   { id: 'students', label: 'Students' },
-  { id: 'portal-access', label: 'Student Portal' },
   { id: 'results', label: 'Exam Results' },
   { id: 'payments', label: 'Payments' },
   { id: 'certificates', label: 'Certificates' },
@@ -38,16 +34,15 @@ export default function App() {
 
   useEffect(() => {
     if (!getToken()) setUser(null);
+    return subscribeToAuthChange(() => setUser(getToken() ? getUser() : null));
   }, []);
 
   const page = useMemo(() => {
     if (active === 'courses') return <Courses />;
-    if (active === 'learning-content') return <LearningContent />;
-    if (active === 'shared-curriculum') return <SharedCurriculum />;
+    if (active === 'learning-content') return <SharedCurriculum />;
     if (active === 'testimonials') return <Testimonials />;
     if (active === 'leads') return <Leads />;
     if (active === 'students') return <Students />;
-    if (active === 'portal-access') return <PortalAccess />;
     if (active === 'results') return <Results />;
     if (active === 'payments') return <Payments />;
     if (active === 'certificates') return <CertificateReport />;
@@ -58,6 +53,7 @@ export default function App() {
   async function handleLogin(credentials) {
     const session = await api('/auth/login', {
       method: 'POST',
+      auth: false,
       body: JSON.stringify(credentials)
     });
     setSession(session);
@@ -110,9 +106,6 @@ export default function App() {
               <p className="text-sm text-slate-500">Welcome back, {user.name}</p>
               <h2 className="text-2xl font-bold text-ink">DS Computer Institute</h2>
             </div>
-            <span className="rounded-md bg-white px-3 py-2 text-sm font-medium text-brand shadow-sm">
-              Phase 3
-            </span>
           </div>
           {page}
         </div>

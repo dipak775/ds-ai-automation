@@ -7,6 +7,8 @@ const examAttemptSchema = new mongoose.Schema(
     course: { type: mongoose.Schema.Types.ObjectId, ref: 'Course', required: true },
     module: { type: mongoose.Schema.Types.ObjectId, ref: 'CourseModule' },
     chapter: { type: mongoose.Schema.Types.ObjectId, ref: 'Chapter' },
+    canonicalSubject: { type: mongoose.Schema.Types.ObjectId, ref: 'LearningSubject' },
+    canonicalChapter: { type: mongoose.Schema.Types.ObjectId, ref: 'LearningChapter' },
     questionIds: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Question', required: true }],
     answerSnapshot: {
       type: [
@@ -50,7 +52,7 @@ examAttemptSchema.index(
   { unique: true, partialFilterExpression: { status: 'InProgress' } }
 );
 
-for (const field of ['student', 'enrollment', 'course', 'module', 'chapter', 'questionIds', 'answerSnapshot', 'presentationSnapshot', 'startedAt']) {
+for (const field of ['student', 'enrollment', 'course', 'module', 'chapter', 'canonicalSubject', 'canonicalChapter', 'questionIds', 'answerSnapshot', 'presentationSnapshot', 'startedAt']) {
   examAttemptSchema.path(field)?.immutable(true);
 }
 

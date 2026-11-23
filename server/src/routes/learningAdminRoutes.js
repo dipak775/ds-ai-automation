@@ -48,10 +48,67 @@ import {
   updateLearningSubject
 } from '../controllers/sharedCurriculumAdminController.js';
 import { protect } from '../middleware/auth.js';
+import {
+  createCentralNote,
+  createCentralQuestion,
+  createNoteAssignments,
+  createQuestionAssignments,
+  getCentralNote,
+  getCentralQuestion,
+  listCurriculumOptions,
+  listCentralNotes,
+  listCentralQuestions,
+  listNoteAssignments,
+  listQuestionAssignments,
+  removeNoteAssignment,
+  removeQuestionAssignment,
+  updateCentralNote,
+  updateCentralQuestion,
+  updateNoteAssignment,
+  updateQuestionAssignment
+} from '../controllers/contentAssignmentAdminController.js';
+import {
+  createExamMapping,
+  deactivateExamMapping,
+  getActiveLegacyQuestionCount,
+  getExamMapping,
+  listActiveLegacyChapters,
+  listActiveLegacyModules,
+  listExamMappings,
+  updateExamMapping
+} from '../controllers/examMappingAdminController.js';
 
 const router = express.Router();
 
 router.use(protect);
+
+// Course-based central content bank. Existing chapter-scoped endpoints below
+// remain available as a backward-compatible adapter.
+router.get('/content-bank/questions', listCentralQuestions);
+router.post('/content-bank/questions', createCentralQuestion);
+router.get('/content-bank/questions/:questionId', getCentralQuestion);
+router.patch('/content-bank/questions/:questionId', updateCentralQuestion);
+router.get('/content-bank/questions/:questionId/assignments', listQuestionAssignments);
+router.post('/content-bank/questions/:questionId/assignments', createQuestionAssignments);
+router.patch('/content-bank/question-assignments/:assignmentId', updateQuestionAssignment);
+router.delete('/content-bank/question-assignments/:assignmentId', removeQuestionAssignment);
+router.get('/content-bank/notes', listCentralNotes);
+router.post('/content-bank/notes', createCentralNote);
+router.get('/content-bank/notes/:noteId', getCentralNote);
+router.patch('/content-bank/notes/:noteId', updateCentralNote);
+router.get('/content-bank/notes/:noteId/assignments', listNoteAssignments);
+router.post('/content-bank/notes/:noteId/assignments', createNoteAssignments);
+router.patch('/content-bank/note-assignments/:assignmentId', updateNoteAssignment);
+router.delete('/content-bank/note-assignments/:assignmentId', removeNoteAssignment);
+router.get('/content-bank/courses/:courseId/curriculum-options', listCurriculumOptions);
+router.get('/exam-mappings', listExamMappings);
+router.post('/exam-mappings', createExamMapping);
+router.get('/exam-mappings/options/courses/:courseId/modules', listActiveLegacyModules);
+router.get('/exam-mappings/options/courses/:courseId/modules/:moduleId/chapters', listActiveLegacyChapters);
+router.get('/exam-mappings/options/courses/:courseId/modules/:moduleId/chapters/:chapterId/question-count', getActiveLegacyQuestionCount);
+router.get('/exam-mappings/:mappingId', getExamMapping);
+router.patch('/exam-mappings/:mappingId', updateExamMapping);
+router.delete('/exam-mappings/:mappingId', deactivateExamMapping);
 
 async function updateSharedChapterOrLegacyChapter(req, res, next) {
   try {

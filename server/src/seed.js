@@ -6,13 +6,18 @@ import { User } from './models/User.js';
 dotenv.config();
 
 async function seed() {
+  if (process.env.NODE_ENV === 'production') throw new Error('Seeding is development-only');
+  const email = String(process.env.DEV_ADMIN_EMAIL || '').toLowerCase();
+  const password = process.env.DEV_ADMIN_PASSWORD || '';
+  if (!email || password.length < 12) {
+    throw new Error('DEV_ADMIN_EMAIL and DEV_ADMIN_PASSWORD (minimum 12 characters) are required');
+  }
   await connectDB();
 
-  const email = 'admin@dsinstitute.com';
   const existing = await User.findOne({ email });
 
   if (!existing) {
-    await User.create({ name: 'DS Admin', email, password: 'admin123', role: 'admin' });
+    await User.create({ name: process.env.DEV_ADMIN_NAME || 'Development Admin', email, password, role: 'admin' });
     console.log('Admin user created');
   } else {
     console.log('Admin user already exists');

@@ -11,35 +11,44 @@ import {
   createLearningSubject,
   createSharedNote,
   createSharedQuestion,
-  getSharedNote,
-  getSharedQuestion,
+  createCentralNote,
+  createCentralQuestion,
+  getCentralNote,
+  getCentralQuestion,
   listCourseCurriculum,
   listLearningChapters,
   listLearningSubjects,
   listSharedNotes,
   listSharedQuestions,
+  listCentralNotes,
+  listCentralQuestions,
   updateCourseCurriculum,
   updateLearningChapter,
   updateLearningSubject,
-  updateSharedNote,
-  updateSharedQuestion
+  updateCentralNote,
+  updateCentralQuestion
 } from '../api/sharedCurriculum.js';
 import CrudTable from '../components/CrudTable.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
+import AssignmentManagerDrawer from '../components/AssignmentManagerDrawer.jsx';
+import ExamMappings from '../components/ExamMappings.jsx';
+import PortalAccess from './PortalAccess.jsx';
 
 const tabs = [
   { id: 'dashboard', label: 'Dashboard' },
   { id: 'subjects', label: 'Subjects' },
   { id: 'chapters', label: 'Chapters' },
   { id: 'notes', label: 'Notes' },
-  { id: 'questions', label: 'Questions' },
-  { id: 'assignments', label: 'Course Assignments' }
+  { id: 'questions', label: 'Question Bank' },
+  { id: 'assignments', label: 'Course Assignments' },
+  { id: 'exam-mappings', label: 'Exam Mappings' },
+  { id: 'student-access', label: 'Student Course Access' }
 ];
 const questionTypes = ['MCQ', 'ShortAnswer', 'LongAnswer', 'Coding'];
 const difficulties = ['Easy', 'Medium', 'Hard'];
 const blankSubject = { title: '', slug: '', description: '', category: '', order: 0, active: true };
 const blankChapter = { title: '', slug: '', description: '', order: 0, active: true };
-const blankNote = { title: '', content: '', order: 0, active: true, published: false };
+const blankNote = { title: '', summary: '', content: '', codeExamples: '', order: 0, active: true, published: false };
 const blankQuestion = {
   questionType: 'MCQ',
   questionText: '',
@@ -57,7 +66,12 @@ const blankQuestion = {
   detailedAnswer: '',
   keyPointsText: '',
   programmingLanguage: '',
+  title: '',
   problemStatement: '',
+  inputDescription: '',
+  outputDescription: '',
+  examples: '',
+  constraints: '',
   starterCode: '',
   solutionCode: '',
   codingExplanation: '',
@@ -75,6 +89,7 @@ export default function SharedCurriculum() {
   const [notes, setNotes] = useState([]);
   const [questions, setQuestions] = useState([]);
   const [assignments, setAssignments] = useState([]);
+  const [contentLocations, setContentLocations] = useState([]);
   const [selectedSubjectId, setSelectedSubjectId] = useState('');
   const [selectedChapterId, setSelectedChapterId] = useState('');
   const [selectedCourseId, setSelectedCourseId] = useState('');
@@ -90,6 +105,7 @@ export default function SharedCurriculum() {
   const [loading, setLoading] = useState({ courses: true, subjects: false, chapters: false, notes: false, questions: false, assignments: false, detail: false });
   const [submitting, setSubmitting] = useState('');
   const [message, setMessage] = useState({ type: '', text: '' });
+  const [assignmentManager, setAssignmentManager] = useState(null);
 
   useEffect(() => {
     api('/courses')
@@ -112,20 +128,12 @@ export default function SharedCurriculum() {
   }, [selectedSubjectId, chapterFilters]);
 
   useEffect(() => {
-    if (!selectedChapterId) {
-      setNotes([]);
-      return;
-    }
     loadNotes();
-  }, [selectedChapterId, noteFilters]);
+  }, [noteFilters]);
 
   useEffect(() => {
-    if (!selectedChapterId) {
-      setQuestions([]);
-      return;
-    }
     loadQuestions();
-  }, [selectedChapterId, questionFilters]);
+  }, [questionFilters]);
 
   useEffect(() => {
     if (!selectedCourseId) {
@@ -184,7 +192,7 @@ export default function SharedCurriculum() {
   async function loadNotes() {
     setLoading((current) => ({ ...current, notes: true }));
     try {
-      const data = await listSharedNotes(selectedChapterId, noteFilters);
+      const data = await listCentralNotes(noteFilters);
       setNotes(normalizeRows(data.notes));
       setPagination((current) => ({ ...current, notes: pageFrom(data) }));
     } catch (err) {
@@ -197,7 +205,7 @@ export default function SharedCurriculum() {
   async function loadQuestions() {
     setLoading((current) => ({ ...current, questions: true }));
     try {
-      const data = await listSharedQuestions(selectedChapterId, questionFilters);
+      const data = await listCentralQuestions(questionFilters);
       setQuestions(normalizeRows(data.questions));
       setPagination((current) => ({ ...current, questions: pageFrom(data) }));
     } catch (err) {
@@ -227,6 +235,7 @@ export default function SharedCurriculum() {
     if (!type || type === 'chapter') setForms((current) => ({ ...current, chapter: blankChapter }));
     if (!type || type === 'note') setForms((current) => ({ ...current, note: blankNote }));
     if (!type || type === 'question') setForms((current) => ({ ...current, question: blankQuestion }));
+    if (!type || type === 'note' || type === 'question') setContentLocations([]);
     if (!type || type === 'assignment') setForms((current) => ({ ...current, assignment: blankAssignment }));
   }
 
@@ -292,10 +301,12 @@ export default function SharedCurriculum() {
 
   async function submitNote(event) {
     event.preventDefault();
-    if (!selectedChapterId) return showError('Select a chapter before saving a note.');
+    if (editing.type !== 'note' && !selectedChapterId) return showError('Select a chapter before saving a note.');
     const payload = {
       title: forms.note.title.trim(),
+      summary: forms.note.summary.trim(),
       content: forms.note.content.trim(),
+      codeExamples: forms.note.codeExamples.trim(),
       order: Number(forms.note.order || 0),
       published: Boolean(forms.note.published),
       active: Boolean(forms.note.active)
@@ -303,8 +314,11 @@ export default function SharedCurriculum() {
     if (!payload.title || !payload.content) return showError('Note title and content are required.');
     setSubmitting('note');
     try {
-      if (editing.type === 'note') await updateSharedNote(editing.id, payload);
-      else await createSharedNote(selectedChapterId, payload);
+      if (editing.type === 'note') await updateCentralNote(editing.id, payload);
+      else {
+        if (!contentLocations.length) throw new Error('Add at least one Course–Subject–Chapter location.');
+        await createCentralNote({ ...payload, assignments: contentLocations });
+      }
       showSuccess(editing.type === 'note' ? 'Note updated.' : 'Note created.');
       resetEditing('note');
       await loadNotes();
@@ -317,14 +331,17 @@ export default function SharedCurriculum() {
 
   async function submitQuestion(event) {
     event.preventDefault();
-    if (!selectedChapterId) return showError('Select a chapter before saving a question.');
+    if (editing.type !== 'question' && !selectedChapterId) return showError('Select a chapter before saving a question.');
     const validation = validateQuestion(forms.question);
     if (validation) return showError(validation);
     const payload = questionPayload(forms.question);
     setSubmitting('question');
     try {
-      if (editing.type === 'question') await updateSharedQuestion(editing.id, payload);
-      else await createSharedQuestion(selectedChapterId, payload);
+      if (editing.type === 'question') await updateCentralQuestion(editing.id, payload);
+      else {
+        if (!contentLocations.length) throw new Error('Add at least one Course–Subject–Chapter location.');
+        await createCentralQuestion({ ...payload, assignments: contentLocations });
+      }
       showSuccess(editing.type === 'question' ? 'Question updated.' : 'Question created.');
       resetEditing('question');
       await loadQuestions();
@@ -397,7 +414,7 @@ export default function SharedCurriculum() {
     if (type === 'note') {
       setLoading((current) => ({ ...current, detail: true }));
       try {
-        const data = await getSharedNote(row.id);
+        const data = await getCentralNote(row.id);
         setForms((current) => ({ ...current, note: pickNote(data.note) }));
       } catch (err) {
         showError(err.message);
@@ -408,7 +425,7 @@ export default function SharedCurriculum() {
     if (type === 'question') {
       setLoading((current) => ({ ...current, detail: true }));
       try {
-        const data = await getSharedQuestion(row.id);
+        const data = await getCentralQuestion(row.id);
         setForms((current) => ({ ...current, question: pickQuestion(data.question) }));
       } catch (err) {
         showError(err.message);
@@ -432,8 +449,8 @@ export default function SharedCurriculum() {
   return (
     <div className="space-y-5">
       <section className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
-        <p className="text-sm font-semibold uppercase tracking-[0.18em] text-brand">Shared Curriculum</p>
-        <h2 className="mt-1 text-2xl font-bold text-ink">Reusable Learning Management</h2>
+        <p className="text-sm font-semibold uppercase tracking-[0.18em] text-brand">Learning Content</p>
+        <h2 className="mt-1 text-2xl font-bold text-ink">Course Learning Management</h2>
         <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">
           Manage shared subjects, chapters, notes, practice questions, and course assignments. Assignments grant course-level access; they do not duplicate shared content or create student enrollments.
         </p>
@@ -462,6 +479,9 @@ export default function SharedCurriculum() {
       {activeTab === 'notes' && renderNotes()}
       {activeTab === 'questions' && renderQuestions()}
       {activeTab === 'assignments' && renderAssignments()}
+      {activeTab === 'exam-mappings' && <ExamMappings courses={courses} />}
+      {activeTab === 'student-access' && <PortalAccess />}
+      {assignmentManager ? <AssignmentManagerDrawer content={assignmentManager.content} kind={assignmentManager.kind} courses={courses} onClose={() => setAssignmentManager(null)} onChanged={() => assignmentManager.kind === 'question' ? loadQuestions() : loadNotes()} /> : null}
     </div>
   );
 
@@ -535,28 +555,29 @@ export default function SharedCurriculum() {
   function renderNotes() {
     return (
       <section className="space-y-4">
-        <SelectionPanel showSubject showChapter />
-        {!selectedChapterId ? <EmptyState text="Select a subject and chapter before managing shared notes." /> : (
-          <>
+        <SelectionPanel showCourse showSubject showChapter />
+        <>
             <FilterBar filters={noteFilters} setFilters={setNoteFilters} fields={['search', 'active', 'published']} onClear={() => setNoteFilters({ page: 1, limit: 20, search: '', active: '', published: '', sortBy: 'order', sortOrder: 'asc' })} />
             <AdminForm title={editing.type === 'note' ? 'Edit Note' : 'Create Note'} submitting={submitting === 'note' || loading.detail} submitLabel={editing.type === 'note' ? 'Update Note' : 'Create Note'} onSubmit={submitNote} onCancel={() => resetEditing('note')} editing={editing.type === 'note'}>
               <ReadOnly label="Chapter" value={selectedChapter?.title} />
               <Field label="Title" required><input maxLength={180} value={forms.note.title} onChange={(e) => setForm('note', 'title', e.target.value)} /></Field>
+              <Field label="Summary" className="sm:col-span-2"><textarea rows={3} maxLength={2000} value={forms.note.summary} onChange={(e) => setForm('note', 'summary', e.target.value)} /></Field>
               <Field label="Content" required className="sm:col-span-2"><textarea rows={8} maxLength={100000} value={forms.note.content} onChange={(e) => setForm('note', 'content', e.target.value)} /></Field>
+              <Field label="Code examples" className="sm:col-span-2"><textarea rows={5} maxLength={50000} value={forms.note.codeExamples} onChange={(e) => setForm('note', 'codeExamples', e.target.value)} /></Field>
               <Field label="Display order"><input type="number" min="0" value={forms.note.order} onChange={(e) => setForm('note', 'order', e.target.value)} /></Field>
               <CheckboxField label="Active" checked={forms.note.active} onChange={(checked) => setForm('note', 'active', checked)} />
               <CheckboxField label="Published" checked={forms.note.published} onChange={(checked) => setForm('note', 'published', checked)} />
+              {editing.type !== 'note' ? <AssignmentPicker /> : null}
               <p className="text-xs text-slate-500 sm:col-span-2">{forms.note.content.length}/100000 characters. Preview is rendered as plain text.</p>
             </AdminForm>
             {forms.note.content ? <PlainPreview title="Note Preview" text={forms.note.content} /> : null}
             {loading.notes ? <LoadingState /> : (
               <>
-                <CrudTable columns={noteColumns()} rows={notes} onEdit={(row) => editRecord('note', row)} renderActions={(row) => archiveButton('note', row, 'Deactivate')} />
+                <CrudTable columns={noteColumns((row) => setAssignmentManager({ kind: 'note', content: row }))} rows={notes} onEdit={(row) => editRecord('note', row)} renderActions={(row) => contentActions('note', row)} />
                 <PaginationControls page={pagination.notes} onPage={(page) => setNoteFilters((current) => ({ ...current, page }))} />
               </>
             )}
           </>
-        )}
       </section>
     );
   }
@@ -564,17 +585,19 @@ export default function SharedCurriculum() {
   function renderQuestions() {
     return (
       <section className="space-y-4">
-        <SelectionPanel showSubject showChapter />
-        {!selectedChapterId ? <EmptyState text="Select a subject and chapter before managing practice questions." /> : (
-          <>
+        <SelectionPanel showCourse showSubject showChapter />
+        <>
             <FilterBar filters={questionFilters} setFilters={setQuestionFilters} fields={['search', 'questionType', 'difficulty', 'active', 'studentVisible', 'examEligible']} onClear={() => setQuestionFilters({ page: 1, limit: 20, search: '', questionType: '', difficulty: '', active: '', studentVisible: '', examEligible: '', sortBy: 'order', sortOrder: 'asc' })} />
             <AdminForm title={editing.type === 'question' ? 'Edit Question' : 'Create Question'} submitting={submitting === 'question' || loading.detail} submitLabel={editing.type === 'question' ? 'Update Question' : 'Create Question'} onSubmit={submitQuestion} onCancel={() => resetEditing('question')} editing={editing.type === 'question'}>
               <ReadOnly label="Chapter" value={selectedChapter?.title} />
-              <Field label="Type" required>
-                <select value={forms.question.questionType} disabled={editing.type === 'question'} onChange={(e) => changeQuestionType(e.target.value)}>
-                  {questionTypes.map((type) => <option key={type} value={type}>{type}</option>)}
-                </select>
-              </Field>
+              <div className="sm:col-span-2" role="tablist" aria-label="Question type">
+                <p className="mb-2 text-sm font-semibold text-slate-700">Select question type <span className="text-red-600">*</span></p>
+                <div className="flex flex-wrap gap-2">{questionTypes.map((type) => (
+                  <button key={type} type="button" role="tab" aria-selected={forms.question.questionType === type} disabled={editing.type === 'question'} onClick={() => changeQuestionType(type)} className={`rounded-md px-4 py-2 text-sm font-semibold ${forms.question.questionType === type ? 'bg-brand text-white' : 'bg-slate-100 text-slate-700'}`}>
+                    {type === 'ShortAnswer' ? 'Short Answer' : type === 'LongAnswer' ? 'Long Answer' : type}
+                  </button>
+                ))}</div>
+              </div>
               <Field label="Question / prompt" required className="sm:col-span-2"><textarea rows={4} maxLength={10000} value={forms.question.questionText} onChange={(e) => setForm('question', 'questionText', e.target.value)} /></Field>
               <Field label="Difficulty" required><select value={forms.question.difficulty} onChange={(e) => setForm('question', 'difficulty', e.target.value)}>{difficulties.map((item) => <option key={item} value={item}>{item}</option>)}</select></Field>
               <Field label="Marks"><input type="number" min="0" max="100" value={forms.question.marks} onChange={(e) => setForm('question', 'marks', e.target.value)} /></Field>
@@ -584,15 +607,15 @@ export default function SharedCurriculum() {
               <CheckboxField label="Active" checked={forms.question.active} onChange={(checked) => setForm('question', 'active', checked)} />
               <CheckboxField label="Student visible" checked={forms.question.studentVisible} onChange={(checked) => setForm('question', 'studentVisible', checked)} />
               <CheckboxField label="Exam eligible" checked={forms.question.examEligible} disabled={forms.question.questionType !== 'MCQ' || !forms.question.active} onChange={(checked) => setForm('question', 'examEligible', checked)} />
+              {editing.type !== 'question' ? <AssignmentPicker /> : null}
             </AdminForm>
             {loading.questions ? <LoadingState /> : (
               <>
-                <CrudTable columns={questionColumns()} rows={questions} onEdit={(row) => editRecord('question', row)} renderActions={(row) => archiveButton('question', row, 'Deactivate')} />
+                <CrudTable columns={questionColumns((row) => setAssignmentManager({ kind: 'question', content: row }))} rows={questions} onEdit={(row) => editRecord('question', row)} renderActions={(row) => contentActions('question', row)} />
                 <PaginationControls page={pagination.questions} onPage={(page) => setQuestionFilters((current) => ({ ...current, page }))} />
               </>
             )}
           </>
-        )}
       </section>
     );
   }
@@ -632,12 +655,17 @@ export default function SharedCurriculum() {
   }
 
   function SelectionPanel({ showCourse = false, showSubject = false, showChapter = false }) {
+    const contentMode = showCourse && (activeTab === 'notes' || activeTab === 'questions');
+    const assignedSubjectIds = new Set(assignments.filter((item) => item.active !== false).map((item) => item.subject?.id || item.subject?._id || item.subject));
+    const assignedChapterIds = new Set(assignments.filter((item) => item.active !== false).map((item) => item.chapter?.id || item.chapter?._id || item.chapter));
+    const selectableSubjects = contentMode && selectedCourseId ? subjects.filter((item) => assignedSubjectIds.has(item.id)) : subjects;
+    const selectableChapters = contentMode && selectedCourseId ? chapters.filter((item) => assignedChapterIds.has(item.id)) : chapters;
     return (
       <section className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
         <div className="grid gap-3 md:grid-cols-3">
           {showCourse ? (
             <Field label="Course" required>
-              <select value={selectedCourseId} disabled={loading.courses} onChange={(e) => { setSelectedCourseId(e.target.value); resetEditing('assignment'); }}>
+              <select value={selectedCourseId} disabled={loading.courses} onChange={(e) => { setSelectedCourseId(e.target.value); setSelectedSubjectId(''); setSelectedChapterId(''); setAssignmentFilters((current) => ({ ...current, page: 1, subjectId: '', chapterId: '' })); resetEditing('assignment'); }}>
                 <option value="">{loading.courses ? 'Loading courses...' : 'Select course'}</option>
                 {courses.map((course) => <option key={course._id || course.id} value={course._id || course.id}>{course.title || course.name}</option>)}
               </select>
@@ -653,7 +681,7 @@ export default function SharedCurriculum() {
                 resetEditing();
               }}>
                 <option value="">Select subject</option>
-                {subjects.map((subject) => <option key={subject.id} value={subject.id}>{subject.title}{subject.active ? '' : ' (Inactive)'}</option>)}
+                {selectableSubjects.map((subject) => <option key={subject.id} value={subject.id}>{subject.title}{subject.active ? '' : ' (Inactive)'}</option>)}
               </select>
             </Field>
           ) : null}
@@ -665,12 +693,37 @@ export default function SharedCurriculum() {
                 resetEditing();
               }}>
                 <option value="">{selectedSubjectId ? 'Select chapter' : 'Select subject first'}</option>
-                {chapters.map((chapter) => <option key={chapter.id} value={chapter.id}>{chapter.title}{chapter.active ? '' : ' (Inactive)'}</option>)}
+                {selectableChapters.map((chapter) => <option key={chapter.id} value={chapter.id}>{chapter.title}{chapter.active ? '' : ' (Inactive)'}</option>)}
               </select>
             </Field>
           ) : null}
         </div>
       </section>
+    );
+  }
+
+  function AssignmentPicker() {
+    const addLocation = () => {
+      if (!selectedCourseId || !selectedSubjectId || !selectedChapterId) return showError('Select a course, subject, and chapter before adding a location.');
+      const row = { course: selectedCourseId, subject: selectedSubjectId, chapter: selectedChapterId };
+      if (contentLocations.some((item) => item.course === row.course && item.subject === row.subject && item.chapter === row.chapter)) return showError('That location is already selected.');
+      setContentLocations((current) => [...current, row]);
+    };
+    return (
+      <div className="rounded-lg border border-teal-200 bg-teal-50 p-4 sm:col-span-2">
+        <h4 className="font-semibold text-teal-950">Assign content</h4>
+        <p className="mb-3 text-sm text-teal-800">Use the selectors above to choose an exact Course → Subject → Chapter location, add it, then choose another location.</p>
+        <button type="button" className="rounded-md bg-teal-700 px-3 py-2 text-sm font-semibold text-white" onClick={addLocation}>Add selected location</button>
+        <div className="mt-3 space-y-2">
+          {contentLocations.map((row, index) => (
+            <div key={`${row.course}-${row.subject}-${row.chapter}`} className="flex items-center justify-between rounded bg-white p-2 text-sm">
+              <span>{courses.find((item) => (item._id || item.id) === row.course)?.title || row.course} → {subjects.find((item) => item.id === row.subject)?.title || row.subject} → {chapters.find((item) => item.id === row.chapter)?.title || row.chapter}</span>
+              <button type="button" className="font-semibold text-red-700" onClick={() => setContentLocations((current) => current.filter((_, itemIndex) => itemIndex !== index))}>Remove</button>
+            </div>
+          ))}
+          {!contentLocations.length ? <p className="text-sm text-teal-800">No locations added yet.</p> : null}
+        </div>
+      </div>
     );
   }
 
@@ -711,8 +764,13 @@ export default function SharedCurriculum() {
     }
     return (
       <>
+        <Field label="Coding title" required className="sm:col-span-2"><input maxLength={300} value={forms.question.title} onChange={(e) => setForm('question', 'title', e.target.value)} /></Field>
         <Field label="Language" required><input maxLength={80} value={forms.question.programmingLanguage} onChange={(e) => setForm('question', 'programmingLanguage', e.target.value)} /></Field>
         <Field label="Problem statement" required className="sm:col-span-2"><textarea rows={5} maxLength={30000} value={forms.question.problemStatement} onChange={(e) => setForm('question', 'problemStatement', e.target.value)} /></Field>
+        <Field label="Input description" className="sm:col-span-2"><textarea rows={3} maxLength={10000} value={forms.question.inputDescription} onChange={(e) => setForm('question', 'inputDescription', e.target.value)} /></Field>
+        <Field label="Output description" className="sm:col-span-2"><textarea rows={3} maxLength={10000} value={forms.question.outputDescription} onChange={(e) => setForm('question', 'outputDescription', e.target.value)} /></Field>
+        <Field label="Examples" className="sm:col-span-2"><textarea rows={4} maxLength={20000} value={forms.question.examples} onChange={(e) => setForm('question', 'examples', e.target.value)} /></Field>
+        <Field label="Constraints" className="sm:col-span-2"><textarea rows={3} maxLength={20000} value={forms.question.constraints} onChange={(e) => setForm('question', 'constraints', e.target.value)} /></Field>
         <Field label="Starter code" className="sm:col-span-2"><textarea rows={5} maxLength={50000} value={forms.question.starterCode} onChange={(e) => setForm('question', 'starterCode', e.target.value)} /></Field>
         <Field label="Solution code" required className="sm:col-span-2"><textarea rows={5} maxLength={50000} value={forms.question.solutionCode} onChange={(e) => setForm('question', 'solutionCode', e.target.value)} /></Field>
         <Field label="Coding explanation" className="sm:col-span-2"><textarea rows={3} maxLength={20000} value={forms.question.codingExplanation} onChange={(e) => setForm('question', 'codingExplanation', e.target.value)} /></Field>
@@ -769,6 +827,15 @@ export default function SharedCurriculum() {
       <button type="button" onClick={() => archiveRecord(type, row.id)} className="ml-2 rounded-md bg-red-50 px-3 py-1.5 font-medium text-red-700 hover:bg-red-100">
         {confirming ? `Confirm ${label}` : label}
       </button>
+    );
+  }
+
+  function contentActions(kind, row) {
+    return (
+      <>
+        <button type="button" onClick={() => setAssignmentManager({ kind, content: row })} className="rounded-md bg-teal-50 px-3 py-1.5 font-medium text-teal-800 hover:bg-teal-100">Manage Assignments</button>
+        {archiveButton(kind, row)}
+      </>
     );
   }
 
@@ -915,17 +982,18 @@ function chapterColumns() {
   ];
 }
 
-function noteColumns() {
+function noteColumns(openAssignments) {
   return [
     { key: 'title', label: 'Title' },
     { key: 'contentPreview', label: 'Preview', render: (row) => <PreviewText text={row.contentPreview || row.content} /> },
     { key: 'order', label: 'Order' },
     { key: 'published', label: 'Published', render: (row) => <StatusBadge>{row.published ? 'Published' : 'Draft'}</StatusBadge> },
+    { key: 'assignmentCount', label: 'Used In', render: (row) => <button type="button" className="font-bold text-teal-700 underline" onClick={() => openAssignments(row)}>{row.assignmentCount || 0}</button> },
     { key: 'active', label: 'Status', render: (row) => <StatusBadge>{row.active ? 'Active' : 'Inactive'}</StatusBadge> }
   ];
 }
 
-function questionColumns() {
+function questionColumns(openAssignments) {
   return [
     { key: 'questionText', label: 'Question', render: (row) => <PreviewText text={row.questionText} /> },
     { key: 'questionType', label: 'Type' },
@@ -933,6 +1001,7 @@ function questionColumns() {
     { key: 'marks', label: 'Marks' },
     { key: 'studentVisible', label: 'Visible', render: (row) => <StatusBadge>{row.studentVisible ? 'Yes' : 'No'}</StatusBadge> },
     { key: 'examEligible', label: 'Exam Eligible', render: (row) => <StatusBadge>{row.examEligible ? 'Yes' : 'No'}</StatusBadge> },
+    { key: 'assignmentCount', label: 'Used In', render: (row) => <button type="button" className="font-bold text-teal-700 underline" onClick={() => openAssignments(row)}>{row.assignmentCount || 0}</button> },
     { key: 'active', label: 'Status', render: (row) => <StatusBadge>{row.active ? 'Active' : 'Inactive'}</StatusBadge> }
   ];
 }
@@ -948,7 +1017,7 @@ function assignmentColumns() {
 }
 
 function normalizeRows(rows = []) {
-  return Array.isArray(rows) ? rows.map((row) => ({ ...row, _id: row.id || row._id })) : [];
+  return Array.isArray(rows) ? rows.map((row) => ({ ...row, id: row.id || row._id, _id: row.id || row._id })) : [];
 }
 
 function pageFrom(data) {
@@ -978,7 +1047,7 @@ function pickChapter(row) {
 }
 
 function pickNote(row) {
-  return { title: row.title || '', content: row.content || '', order: row.order || 0, active: row.active !== false, published: Boolean(row.published) };
+  return { title: row.title || '', summary: row.summary || '', content: row.content || '', codeExamples: row.codeExamples || '', order: row.order || 0, active: row.active !== false, published: Boolean(row.published) };
 }
 
 function pickQuestion(row) {
@@ -1000,7 +1069,12 @@ function pickQuestion(row) {
     detailedAnswer: row.detailedAnswer || '',
     keyPointsText: Array.isArray(row.keyPoints) ? row.keyPoints.join('\n') : '',
     programmingLanguage: row.programmingLanguage || '',
+    title: row.title || '',
     problemStatement: row.problemStatement || '',
+    inputDescription: row.inputDescription || '',
+    outputDescription: row.outputDescription || '',
+    examples: row.examples || '',
+    constraints: row.constraints || '',
     starterCode: row.starterCode || '',
     solutionCode: row.solutionCode || '',
     codingExplanation: row.codingExplanation || '',
@@ -1033,6 +1107,7 @@ function validateQuestion(form) {
   if (type === 'ShortAnswer' && !form.modelAnswer.trim()) return 'Model answer is required for ShortAnswer questions.';
   if (type === 'LongAnswer' && !form.detailedAnswer.trim()) return 'Detailed answer is required for LongAnswer questions.';
   if (type === 'Coding') {
+    if (!form.title.trim()) return 'Coding title is required for Coding questions.';
     if (!form.programmingLanguage.trim()) return 'Programming language is required for Coding questions.';
     if (!form.problemStatement.trim()) return 'Problem statement is required for Coding questions.';
     if (!form.solutionCode.trim()) return 'Solution code is required for Coding questions.';
@@ -1064,8 +1139,13 @@ function questionPayload(form) {
   if (form.questionType === 'LongAnswer') return { ...common, detailedAnswer: form.detailedAnswer.trim(), keyPoints: parseLines(form.keyPointsText) };
   return {
     ...common,
+    title: form.title.trim(),
     programmingLanguage: form.programmingLanguage.trim(),
     problemStatement: form.problemStatement.trim(),
+    inputDescription: form.inputDescription.trim(),
+    outputDescription: form.outputDescription.trim(),
+    examples: form.examples.trim(),
+    constraints: form.constraints.trim(),
     starterCode: form.starterCode,
     solutionCode: form.solutionCode,
     codingExplanation: form.codingExplanation.trim(),

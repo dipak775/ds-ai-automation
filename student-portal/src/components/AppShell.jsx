@@ -2,8 +2,7 @@ import React, { useState } from 'react';
 
 const navItems = [
   { id: 'dashboard', label: 'Dashboard' },
-  { id: 'courses', label: 'My Courses' },
-  { id: 'shared-curriculum', label: 'Shared Curriculum', views: ['shared-curriculum', 'shared-course', 'shared-subject', 'shared-chapter', 'shared-notes', 'shared-note', 'shared-questions', 'shared-question'] },
+  { id: 'courses', label: 'My Courses', views: ['courses', 'course-content', 'subject-content', 'chapter-content', 'legacy-learning-deprecated'] },
   { id: 'results', label: 'My Results' },
   { id: 'profile', label: 'Profile' }
 ];

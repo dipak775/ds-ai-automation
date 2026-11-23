@@ -12,7 +12,7 @@ export async function studentAuth(req, res, next) {
 
     if (!token) return unauthorized(res);
 
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    const decoded = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
 
     if (decoded.tokenType !== 'student' || decoded.role !== 'student' || !decoded.sub) {
       return unauthorized(res, 'Invalid student token');

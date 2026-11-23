@@ -49,6 +49,7 @@ function PromptOnly({ label, text }) {
 function CodingPrompt({ question }) {
   return (
     <div className="coding-prompt">
+      {question.title ? <h4>{question.title}</h4> : null}
       <dl className="detail-grid">
         <div>
           <dt>Language</dt>
@@ -56,6 +57,10 @@ function CodingPrompt({ question }) {
         </div>
       </dl>
       {question.problemStatement ? <CodeBlock label="Problem" value={question.problemStatement} /> : null}
+      {question.inputDescription ? <CodeBlock label="Input" value={question.inputDescription} /> : null}
+      {question.outputDescription ? <CodeBlock label="Output" value={question.outputDescription} /> : null}
+      {question.examples ? <CodeBlock label="Examples" value={question.examples} /> : null}
+      {question.constraints ? <CodeBlock label="Constraints" value={question.constraints} /> : null}
       {question.starterCode ? <CodeBlock label="Starter code" value={question.starterCode} /> : null}
       {question.sampleInput ? <CodeBlock label="Sample input" value={question.sampleInput} /> : null}
       {question.sampleOutput ? <CodeBlock label="Sample output" value={question.sampleOutput} /> : null}
@@ -84,7 +89,12 @@ function safeQuestion(question) {
     tags: Array.isArray(question.tags) ? question.tags.filter((tag) => typeof tag === 'string') : [],
     options: questionType === 'MCQ' && Array.isArray(question.options) ? question.options.filter((option) => typeof option === 'string') : [],
     programmingLanguage: questionType === 'Coding' ? question.programmingLanguage || '' : '',
+    title: questionType === 'Coding' ? question.title || '' : '',
     problemStatement: questionType === 'Coding' ? question.problemStatement || '' : '',
+    inputDescription: questionType === 'Coding' ? question.inputDescription || '' : '',
+    outputDescription: questionType === 'Coding' ? question.outputDescription || '' : '',
+    examples: questionType === 'Coding' ? question.examples || '' : '',
+    constraints: questionType === 'Coding' ? question.constraints || '' : '',
     starterCode: questionType === 'Coding' ? question.starterCode || '' : '',
     sampleInput: questionType === 'Coding' ? question.sampleInput || '' : '',
     sampleOutput: questionType === 'Coding' ? question.sampleOutput || '' : ''

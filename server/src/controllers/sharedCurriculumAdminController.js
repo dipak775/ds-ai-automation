@@ -34,7 +34,7 @@ const subjectFields = new Set(['title', 'slug', 'description', 'category', 'acti
 const chapterFields = new Set(['title', 'slug', 'description', 'active', 'order']);
 const courseCurriculumCreateFields = new Set(['chapterId', 'active', 'subjectOrder', 'chapterOrder']);
 const courseCurriculumUpdateFields = new Set(['active', 'subjectOrder', 'chapterOrder']);
-const sharedNoteFields = new Set(['title', 'content', 'published', 'active', 'order']);
+const sharedNoteFields = new Set(['title', 'summary', 'content', 'codeExamples', 'published', 'active', 'order']);
 const sharedQuestionCommonFields = new Set([
   'questionType',
   'questionText',
@@ -290,6 +290,14 @@ function buildSharedNotePayload(body, { requireTitleAndContent = false } = {}) {
   const content = cleanString(body.content, NOTE_CONTENT_LIMIT, 'content', { required: requireTitleAndContent });
   if (content.error) return { error: content.error };
   if (content.value !== undefined) payload.content = content.value;
+
+  const summary = cleanString(body.summary, 2000, 'summary');
+  if (summary.error) return { error: summary.error };
+  if (summary.value !== undefined) payload.summary = summary.value;
+
+  const codeExamples = cleanString(body.codeExamples, 50000, 'codeExamples');
+  if (codeExamples.error) return { error: codeExamples.error };
+  if (codeExamples.value !== undefined) payload.codeExamples = codeExamples.value;
 
   const published = cleanBoolean(body.published, 'published');
   if (published.error) return { error: published.error };
@@ -631,6 +639,8 @@ function serializeNote(note, { includeContent = true } = {}) {
         }
       : idOf(note.chapter),
     title: note.title || '',
+    summary: note.summary || '',
+    codeExamples: includeContent ? note.codeExamples || '' : undefined,
     ...(includeContent ? { content } : { contentPreview: content.slice(0, 240) }),
     published: Boolean(note.published),
     active: note.active !== false,

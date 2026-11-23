@@ -57,8 +57,13 @@ export function saveAttemptState(state) {
   sessionStorage.setItem(attemptKey, JSON.stringify({
     attemptId: state.attemptId,
     courseId: state.courseId,
-    moduleId: state.moduleId,
+    subjectId: state.subjectId,
     chapterId: state.chapterId,
+    courseTitle: state.courseTitle || '',
+    subjectTitle: state.subjectTitle || '',
+    chapterTitle: state.chapterTitle || '',
+    // Kept only so attempts saved by older portal versions can still resume.
+    moduleId: state.moduleId,
     answers: state.answers || {}
   }));
 }

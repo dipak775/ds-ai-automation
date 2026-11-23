@@ -36,12 +36,12 @@ Email: dscidqg@gmail.com
 Address: Thana Road, Dhupguri, West Bengal
 ```
 
-
 ### Development URLs
 
 ```text
 Website: http://localhost:5174
-CRM: http://localhost:5173
+CRM (admin): http://localhost:5173
+Student portal: http://localhost:5175
 API: http://localhost:5000
 ```
 
@@ -64,7 +64,7 @@ Create public enquiry:
 $body = @{
   name = "Rahul Sharma"
   phone = "7679004777"
-  course = "Python"
+  interestedCourse = "Python"
   message = "I want course details"
 } | ConvertTo-Json
 
@@ -81,7 +81,7 @@ Create demo booking:
 $body = @{
   name = "Priya Singh"
   phone = "8327587395"
-  course = "Full Stack Web Development"
+  interestedCourse = "Full Stack Development"
   preferredDate = "2026-07-20"
   preferredTime = "11:00 AM"
 } | ConvertTo-Json
@@ -97,9 +97,9 @@ Create admission request:
 
 ```powershell
 $body = @{
-  studentName = "Aman Verma"
+  name = "Aman Verma"
   phone = "7679004777"
-  course = "ADCA"
+  interestedCourse = "PGDCA"
   address = "Thana Road, Dhupguri, West Bengal"
   message = "Please contact me for admission"
 } | ConvertTo-Json
@@ -120,7 +120,7 @@ Invoke-RestMethod `
 
 ## Requirements
 
-- Node.js 18+
+- Node.js 20.19+
 - MongoDB running locally or MongoDB Atlas
 - npm
 - Optional: OpenAI API key for real AI replies
@@ -145,13 +145,14 @@ Keep the database name stable so certificates, payments, and student records rem
 
 ```bash
 cd server
-npm install
+npm ci
 ```
 
-Create `server/.env`:
+Copy `server/.env.example` to `server/.env` (and likewise for `client`, `student-portal`, `public-website`), then edit it. Minimum values:
 
 ```env
 PORT=5000
+NODE_ENV=development
 MONGO_URI=mongodb://127.0.0.1:27017/ds-ai-automation
 JWT_SECRET=replace-with-a-long-random-secret
 AI_MOCK_MODE=true
@@ -159,11 +160,10 @@ OPENAI_API_KEY=
 OPENAI_MODEL=gpt-4.1-mini
 ```
 
-Seed admin and courses:
+Development-only seed commands are never run by application startup. To create an Admin explicitly, set `DEV_ADMIN_NAME`, `DEV_ADMIN_EMAIL`, and a `DEV_ADMIN_PASSWORD` of at least 12 characters, then run:
 
 ```bash
-npm run seed
-npm run seed:courses
+npm run seed:admin
 ```
 
 Start server:
@@ -188,10 +188,10 @@ http://localhost:5000/api/health
 
 ```bash
 cd client
-npm install
+npm ci
 ```
 
-Create `client/.env` if needed:
+Copy `client/.env.example` to `client/.env` if needed:
 
 ```env
 VITE_API_URL=http://localhost:5000/api
@@ -211,21 +211,7 @@ http://localhost:5173
 
 ## Admin Login
 
-Default admin from `npm run seed`:
-
-```text
-Email: admin@dsinstitute.com
-Password: admin123
-```
-
-Alternative admin from `npm run seed:admin`:
-
-```text
-Email: admin@dscomputer.com
-Password: admin123
-```
-
-Change default passwords before using real data.
+No production or default Admin credentials are embedded in the source. Use an existing Admin account, or run the explicit development-only seed command with credentials supplied through environment variables.
 
 ## Mock AI Mode
 
@@ -343,3 +329,13 @@ npm start
 ```
 
 - Keep database backups before every deployment or data migration.
+
+## Reliability and Security Notes
+
+- Async route errors (validation errors, bad IDs, duplicate keys) are converted to proper 400/404/409 JSON responses instead of crashing the API process.
+- Lead, Student and Payment endpoints only accept whitelisted fields. A student's `paidAmount` is derived from the Payments module and cannot be set directly.
+- Payments must be greater than 0 and cannot exceed the student's remaining due amount.
+- Deleting a student also removes their payments, enrollments, portal account, exam attempts and results.
+- Certificate eligibility uses one shared rule (`server/src/utils/certificate.js`) for the dashboard, certificate report and public verification.
+- Public forms never overwrite an existing lead's name, email or course; they only add a timeline entry.
+- Never commit `.env` files. If a `.env` was ever shared (zip, chat, email), rotate `JWT_SECRET` and any admin password.

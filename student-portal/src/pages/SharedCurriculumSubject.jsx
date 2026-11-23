@@ -39,13 +39,13 @@ export default function SharedCurriculumSubject({ courseId, subjectId, onNavigat
     };
   }, [courseId, subjectId]);
 
-  if (error) return <SharedAccessState error={error} onBack={() => onNavigate('shared-course', { course: { id: courseId } })} />;
+  if (error) return <SharedAccessState error={error} onBack={() => onNavigate('course-content', { course: { id: courseId } })} />;
 
   return (
     <div className="page-stack">
       <Breadcrumbs items={[
-        { label: 'Shared Curriculum', onClick: () => onNavigate('shared-curriculum') },
-        { label: course?.title || 'Course', onClick: () => onNavigate('shared-course', { course: course || { id: courseId } }) },
+        { label: 'My Courses', onClick: () => onNavigate('courses') },
+        { label: course?.title || 'Course', onClick: () => onNavigate('course-content', { course: course || { id: courseId } }) },
         { label: subject?.title || 'Subject' }
       ]} />
       <section className="page-heading">
@@ -61,7 +61,7 @@ export default function SharedCurriculumSubject({ courseId, subjectId, onNavigat
         {chapters.map((chapter) => (
           <InfoCard key={chapter.id} title={chapter.title || 'Chapter'} action={<Badge tone="neutral">Order {chapter.order || 0}</Badge>}>
             <p className="muted">{chapter.description || 'No description provided.'}</p>
-            <button type="button" className="primary-action compact" onClick={() => onNavigate('shared-chapter', { chapter })}>
+            <button type="button" className="primary-action compact" onClick={() => onNavigate('chapter-content', { course: course || { id: courseId }, subject: subject || { id: subjectId }, chapter })}>
               Open Chapter
             </button>
           </InfoCard>
