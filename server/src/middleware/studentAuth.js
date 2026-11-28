@@ -1,5 +1,6 @@
 import jwt from 'jsonwebtoken';
 import { StudentAccount } from '../models/StudentAccount.js';
+import { PORTAL_STUDENT_STATUSES } from '../utils/studentStatus.js';
 
 function unauthorized(res, message = 'Student authentication required') {
   return res.status(401).json({ message });
@@ -24,7 +25,7 @@ export async function studentAuth(req, res, next) {
     if (account.status !== 'Active') return res.status(403).json({ message: 'Student account disabled' });
     if (account.isLocked()) return res.status(403).json({ message: 'Student account locked' });
     if (String(account.student._id) !== String(decoded.studentId)) return unauthorized(res, 'Invalid student token');
-    if (account.student.status && account.student.status !== 'Active') {
+    if (account.student.status && !PORTAL_STUDENT_STATUSES.includes(account.student.status)) {
       return res.status(403).json({ message: 'Student is not active' });
     }
 

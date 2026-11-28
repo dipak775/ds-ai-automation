@@ -7,10 +7,10 @@ import { ExamChapterMapping } from '../models/ExamChapterMapping.js';
 import { LearningChapter } from '../models/LearningChapter.js';
 import { LearningSubject } from '../models/LearningSubject.js';
 import { Question } from '../models/Question.js';
+import { escapeRegex } from '../utils/safeRegex.js';
 
 const validId = (value) => mongoose.Types.ObjectId.isValid(value);
 const id = (value) => value?._id?.toString?.() || value?.toString?.() || '';
-const escapeRegex = (value) => String(value || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 function minimal(value) {
   if (!value || typeof value !== 'object') return { id: id(value), title: '' };

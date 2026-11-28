@@ -1,5 +1,6 @@
 import OpenAI from 'openai';
 import { Course } from '../models/Course.js';
+import { cleanText } from '../utils/validators.js';
 
 const mockModeNote = 'Demo AI response generated in mock mode.';
 const callNumber = '7679004777';
@@ -390,7 +391,10 @@ function sendAiError(error, res) {
 }
 
 export async function generateReply(req, res) {
-  const { name, course, inquiry } = req.body;
+  // Inputs go into an LLM prompt (and cost money): text only, length-capped, control characters removed.
+  const name = cleanText(req.body?.name, 100);
+  const course = cleanText(req.body?.course, 150);
+  const inquiry = cleanText(req.body?.inquiry, 1000);
 
   try {
     const text = await generateMessage(
@@ -417,7 +421,10 @@ Mention that our team can share syllabus, fees, duration, and batch timing.`
 }
 
 export async function generateFollowUp(req, res) {
-  const { name, course, status, notes } = req.body;
+  const name = cleanText(req.body?.name, 100);
+  const course = cleanText(req.body?.course, 150);
+  const status = cleanText(req.body?.status, 40);
+  const notes = cleanText(req.body?.notes, 1000);
 
   try {
     const text = await generateMessage(

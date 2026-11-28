@@ -20,6 +20,10 @@ export async function protect(req, res, next) {
       return res.status(401).json({ message: 'Authentication session is no longer valid' });
     }
     if (user.active === false) return res.status(401).json({ message: 'Authentication session is no longer valid' });
+    // Tokens issued before the last logout carry an older version and are rejected.
+    if ((decoded.tv ?? 0) !== (user.tokenVersion ?? 0)) {
+      return res.status(401).json({ message: 'Authentication session is no longer valid' });
+    }
 
     req.user = user;
     next();

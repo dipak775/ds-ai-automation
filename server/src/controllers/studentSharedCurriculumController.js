@@ -5,6 +5,7 @@ import { LearningChapter } from '../models/LearningChapter.js';
 import { SharedNote } from '../models/SharedNote.js';
 import { SHARED_QUESTION_TYPES, SharedQuestion } from '../models/SharedQuestion.js';
 import { isAccessWindowValid } from '../middleware/studentAccess.js';
+import { escapeRegex } from '../utils/safeRegex.js';
 
 const DEFAULT_PAGE_LIMIT = 20;
 const MAX_PAGE_LIMIT = 100;
@@ -20,10 +21,6 @@ function isObjectId(value) {
 
 function idOf(value) {
   return value?._id?.toString?.() || value?.toString?.() || '';
-}
-
-function escapeRegex(value) {
-  return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 function cleanString(value, maxLength, fieldName) {

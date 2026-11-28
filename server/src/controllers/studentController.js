@@ -6,8 +6,10 @@ import { Payment } from '../models/Payment.js';
 import { Result } from '../models/Result.js';
 import { Student } from '../models/Student.js';
 import { StudentAccount } from '../models/StudentAccount.js';
-import { getCertificateEligibility, getCertificateId, getFeeStatus } from '../utils/certificate.js';
+import { getCertificateEligibility, getFeeStatus } from '../utils/certificate.js';
+import { CERTIFICATE_ID_PATTERN, LEGACY_CERTIFICATE_ID_PATTERN, generateCertificateId, maskName } from '../utils/certificateId.js';
 import { httpError, pick } from '../utils/pick.js';
+import { cleanText, isEmail, validatePhotoUrl } from '../utils/validators.js';
 
 const STUDENT_FIELDS = [
   'name', 'guardianName', 'phone', 'whatsapp', 'email', 'photoUrl', 'address', 'courseId', 'course',
@@ -47,6 +49,25 @@ function normalizeStudentPayload(body, existingStudent) {
   }
 
   if (payload.courseId === '') payload.courseId = undefined;
+
+  for (const field of ['name', 'guardianName', 'course', 'courseDuration', 'batchTiming', 'address']) {
+    if (payload[field] !== undefined) {
+      if (typeof payload[field] !== 'string') throw httpError(400, `${field} must be text`);
+      payload[field] = cleanText(payload[field], field === 'address' ? 500 : 200);
+    }
+  }
+  for (const field of ['phone', 'whatsapp']) {
+    if (payload[field] !== undefined) {
+      if (typeof payload[field] !== 'string' && typeof payload[field] !== 'number') throw httpError(400, `${field} must be text`);
+      payload[field] = cleanText(String(payload[field]), 20);
+    }
+  }
+  if (payload.email !== undefined) {
+    payload.email = typeof payload.email === 'string' ? payload.email.trim() : '';
+    if (payload.email && !isEmail(payload.email)) throw httpError(400, 'Enter a valid email address');
+  }
+  if (payload.photoUrl !== undefined) payload.photoUrl = validatePhotoUrl(payload.photoUrl);
+
   if (payload.attendancePercentage !== undefined) {
     const attendance = Number(payload.attendancePercentage);
     if (!Number.isFinite(attendance) || attendance < 0 || attendance > 100) {
@@ -62,8 +83,26 @@ function assertId(id) {
   if (!mongoose.Types.ObjectId.isValid(id)) throw httpError(400, 'Invalid student id');
 }
 
+// Records created before random certificate numbers existed get one the first time it is needed.
+async function ensureCertificateIds(students) {
+  for (const student of students) {
+    if (student.certificateId) continue;
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const certificateId = generateCertificateId();
+      try {
+        const result = await Student.updateOne({ _id: student._id, certificateId: { $exists: false } }, { $set: { certificateId } });
+        if (result.modifiedCount === 1) student.certificateId = certificateId;
+        break;
+      } catch (error) {
+        if (error?.code !== 11000) throw error;
+      }
+    }
+  }
+}
+
 export async function listStudents(req, res) {
   const students = await Student.find().sort({ createdAt: -1 });
+  await ensureCertificateIds(students);
   res.json(students);
 }
 
@@ -111,6 +150,7 @@ export async function certificateReport(req, res) {
     Course.find().select('title name duration')
   ]);
   const courseDurations = getCourseDurationMap(courses);
+  await ensureCertificateIds(students);
 
   const report = students.map((student) => {
     const eligibility = getCertificateEligibility(student);
@@ -118,6 +158,7 @@ export async function certificateReport(req, res) {
 
     return {
       _id: student._id,
+      certificateId: student.certificateId,
       name: student.name,
       phone: student.phone,
       photoUrl: student.photoUrl || '',
@@ -143,8 +184,7 @@ export async function certificateReport(req, res) {
 }
 
 export async function verifyCertificate(req, res) {
-  const certificateId = String(req.params.certificateId || '').trim().toUpperCase();
-  const match = certificateId.match(/^DSCI-([0-9A-F]{6})$/);
+  const certificateId = String(req.params.certificateId || '').trim().toUpperCase().slice(0, 40);
 
   const notFound = () => res.status(404).json({
     certificateId,
@@ -152,19 +192,23 @@ export async function verifyCertificate(req, res) {
     message: 'Certificate not found or invalid.'
   });
 
-  if (!match) return notFound();
+  let student = null;
+  let legacy = false;
 
-  // Match on the ID suffix in the database instead of loading every student.
-  const candidates = await Student.aggregate([
-    { $addFields: { idText: { $toString: '$_id' } } },
-    { $match: { $expr: { $eq: [{ $toUpper: { $substrCP: ['$idText', 18, 6] } }, match[1]] } } },
-    { $project: { idText: 0 } },
-    { $limit: 2 }
-  ]);
+  if (CERTIFICATE_ID_PATTERN.test(certificateId)) {
+    student = await Student.findOne({ certificateId }).lean();
+  } else if (LEGACY_CERTIFICATE_ID_PATTERN.test(certificateId)) {
+    // Certificates printed before random numbers existed ("DSCI-" + 6 hex of the record id).
+    // These can be guessed, so they only confirm validity and never reveal attendance or exam data.
+    legacy = true;
+    const suffix = certificateId.slice(5);
+    const ids = await Student.find().select('_id').lean();
+    const matches = ids.filter((item) => String(item._id).slice(-6).toUpperCase() === suffix);
+    // An ambiguous short ID must never validate someone else's certificate.
+    if (matches.length === 1) student = await Student.findById(matches[0]._id).lean();
+  }
 
-  // An ambiguous short ID must never validate someone else's certificate.
-  if (candidates.length !== 1) return notFound();
-  const student = candidates[0];
+  if (!student) return notFound();
 
   const courses = await Course.find().select('title name duration');
   const courseDurations = getCourseDurationMap(courses);
@@ -172,15 +216,14 @@ export async function verifyCertificate(req, res) {
   const courseDuration = courseDurations.get(String(student.course || '').trim().toLowerCase()) || student.courseDuration || '';
 
   res.json({
-    certificateId: getCertificateId(student),
-    studentName: student.name,
+    certificateId,
+    studentName: legacy ? maskName(student.name) : student.name,
     courseName: student.course,
     courseDuration,
     completionDate: student.completionDate,
     issueDate: student.completionDate || student.updatedAt || student.createdAt,
     grade: getGrade(student),
-    attendance: student.attendancePercentage || 0,
-    examStatus: student.examStatus,
+    ...(legacy ? {} : { attendance: student.attendancePercentage || 0, examStatus: student.examStatus }),
     status: eligibility.eligible ? 'Valid' : 'Not Eligible'
   });
 }

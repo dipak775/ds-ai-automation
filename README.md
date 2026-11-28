@@ -332,10 +332,13 @@ npm start
 
 ## Reliability and Security Notes
 
-- Async route errors (validation errors, bad IDs, duplicate keys) are converted to proper 400/404/409 JSON responses instead of crashing the API process.
-- Lead, Student and Payment endpoints only accept whitelisted fields. A student's `paidAmount` is derived from the Payments module and cannot be set directly.
-- Payments must be greater than 0 and cannot exceed the student's remaining due amount.
-- Deleting a student also removes their payments, enrollments, portal account, exam attempts and results.
-- Certificate eligibility uses one shared rule (`server/src/utils/certificate.js`) for the dashboard, certificate report and public verification.
-- Public forms never overwrite an existing lead's name, email or course; they only add a timeline entry.
+Full details: [docs/SECURITY.md](docs/SECURITY.md).
+
+- Async route errors become clean 400/404/409 JSON responses instead of crashing the API.
+- Admin/student login is constant-time, throttled per IP+account, with one generic failure message; admin logout revokes every session.
+- Rate limits use Redis when `REDIS_URL` is set (shared across instances) and fall back to memory otherwise.
+- Search text is escaped and length-capped; request bodies with `$` keys are rejected; query strings cannot inject operators.
+- Payments are validated and race-safe; a student's paid amount only changes through the Payments module.
+- New certificates use a random `DSC-XXXX-XXXX-XXXX` number; old `DSCI-` numbers still verify with masked details.
+- Public forms have a honeypot, timing check, body cap and per-IP/per-phone limits, and never overwrite an existing lead.
 - Never commit `.env` files. If a `.env` was ever shared (zip, chat, email), rotate `JWT_SECRET` and any admin password.

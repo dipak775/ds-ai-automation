@@ -25,6 +25,15 @@ services:
         sync: false
       - key: AI_MOCK_MODE
         sync: false
+      # Shared rate-limit / login-failure counters (created below). Optional: without it the API
+      # falls back to per-instance memory counters.
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: ds-ai-automation-redis
+          property: connectionString
+      - key: ADMIN_TOKEN_TTL
+        value: 12h
 
   - type: web
     name: ds-ai-automation-admin
@@ -37,6 +46,25 @@ services:
         sync: false
       - key: VITE_CERTIFICATE_VERIFY_BASE_URL
         sync: false
+    headers:
+      - path: /*
+        name: X-Frame-Options
+        value: DENY
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
+      - path: /*
+        name: Permissions-Policy
+        value: camera=(), microphone=(), geolocation=(), payment=()
+      - path: /*
+        name: Strict-Transport-Security
+        value: max-age=15552000; includeSubDomains
+      - path: /*
+        name: Content-Security-Policy
+        value: frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'
     routes:
       - type: rewrite
         source: /*
@@ -51,6 +79,25 @@ services:
     envVars:
       - key: VITE_API_BASE_URL
         sync: false
+    headers:
+      - path: /*
+        name: X-Frame-Options
+        value: DENY
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
+      - path: /*
+        name: Permissions-Policy
+        value: camera=(), microphone=(), geolocation=(), payment=()
+      - path: /*
+        name: Strict-Transport-Security
+        value: max-age=15552000; includeSubDomains
+      - path: /*
+        name: Content-Security-Policy
+        value: frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'
     routes:
       - type: rewrite
         source: /*
@@ -67,7 +114,33 @@ services:
         sync: false
       - key: VITE_STUDENT_PORTAL_URL
         sync: false
+    headers:
+      - path: /*
+        name: X-Frame-Options
+        value: DENY
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
+      - path: /*
+        name: Permissions-Policy
+        value: camera=(), microphone=(), geolocation=(), payment=()
+      - path: /*
+        name: Strict-Transport-Security
+        value: max-age=15552000; includeSubDomains
+      - path: /*
+        name: Content-Security-Policy
+        value: frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'
     routes:
       - type: rewrite
         source: /*
         destination: /index.html
+
+  # Redis-compatible store for rate limiting. Internal network only (no public access).
+  - type: keyvalue
+    name: ds-ai-automation-redis
+    plan: free
+    maxmemoryPolicy: allkeys-lru
+    ipAllowList: []

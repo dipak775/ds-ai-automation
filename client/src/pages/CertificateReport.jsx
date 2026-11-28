@@ -175,6 +175,8 @@ function formatDate(value) {
 }
 
 function getCertificateId(student) {
+  // Server-issued random number. The old record-id based format is only a fallback for old data.
+  if (student.certificateId) return student.certificateId;
   return `DSCI-${String(student._id || student.phone || Date.now()).slice(-6).toUpperCase()}`;
 }
 

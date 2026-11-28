@@ -35,8 +35,8 @@ export default function VerifyCertificate({ certificateId }) {
             <Detail label="Course Duration" value={certificate.courseDuration} />
             <Detail label="Completion Date" value={formatDate(certificate.completionDate)} />
             <Detail label="Grade" value={certificate.grade} />
-            <Detail label="Attendance" value={`${certificate.attendance || 0}%`} />
-            <Detail label="Exam Status" value={certificate.examStatus} />
+            {certificate.attendance !== undefined && <Detail label="Attendance" value={`${certificate.attendance || 0}%`} />}
+            {certificate.examStatus !== undefined && <Detail label="Exam Status" value={certificate.examStatus} />}
           </div>
         )}
       </section>

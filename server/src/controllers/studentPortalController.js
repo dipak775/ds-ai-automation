@@ -1,3 +1,4 @@
+import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { Enrollment } from '../models/Enrollment.js';
 import { StudentAccount } from '../models/StudentAccount.js';
@@ -8,9 +9,15 @@ import {
   serializeStudentProfile
 } from '../utils/studentPortalSerializers.js';
 import { isAccessWindowValid } from '../middleware/studentAccess.js';
+import { clearFailures, clientIp, failureCount, recordFailure } from '../middleware/rateLimiter.js';
+import { PORTAL_STUDENT_STATUSES } from '../utils/studentStatus.js';
 
-const MAX_FAILED_ATTEMPTS = 5;
-const LOCK_MS = 15 * 60 * 1000;
+const IP_FAILURE_LIMIT = 5;
+const IP_FAILURE_WINDOW_MS = 15 * 60 * 1000;
+const ACCOUNT_FAILURE_LIMIT = 40;
+const ACCOUNT_FAILURE_WINDOW_MS = 60 * 60 * 1000;
+const DUMMY_HASH = bcrypt.hashSync('timing-equalizer-password', 10);
+const LOGIN_FAILED_MESSAGE = 'Invalid phone or password, or the account is not active. Please contact the institute if you need help.';
 
 function signStudentToken(account) {
   return jwt.sign(
@@ -25,38 +32,43 @@ function signStudentToken(account) {
   );
 }
 
-function invalidLogin(res) {
-  return res.status(401).json({ message: 'Invalid phone or password' });
-}
-
 export async function loginStudent(req, res) {
-  const phoneNormalized = normalizePhone(req.body?.phone);
-  const password = String(req.body?.password || '');
+  const phoneNormalized = typeof req.body?.phone === 'string' ? normalizePhone(req.body.phone) : '';
+  const password = typeof req.body?.password === 'string' ? req.body.password : '';
 
   if (!phoneNormalized || !password) {
     return res.status(400).json({ message: 'Phone and password are required' });
   }
+  if (password.length > 200) return res.status(401).json({ message: LOGIN_FAILED_MESSAGE });
+
+  // Failures are counted per (IP + phone) and per phone. An attacker typing wrong passwords for
+  // somebody else's number only blocks their own IP, never the real student.
+  const ipKey = `student:${clientIp(req)}:${phoneNormalized}`;
+  const accountKey = `student:${phoneNormalized}`;
+  if ((await failureCount(ipKey)) >= IP_FAILURE_LIMIT || (await failureCount(accountKey)) >= ACCOUNT_FAILURE_LIMIT) {
+    res.setHeader('Retry-After', String(Math.ceil(IP_FAILURE_WINDOW_MS / 1000)));
+    return res.status(429).json({ message: 'Too many failed attempts. Please wait and try again.' });
+  }
 
   const account = await StudentAccount.findOne({ phoneNormalized }).select('+password').populate('student');
+  const matched = await bcrypt.compare(password, account?.password || DUMMY_HASH);
 
-  if (!account) return invalidLogin(res);
-  if (account.status !== 'Active') return res.status(403).json({ message: 'Student account disabled' });
-  if (account.isLocked()) return res.status(429).json({ message: 'Student account temporarily locked' });
-  if (!account.student || account.student.status !== 'Active') {
-    return res.status(403).json({ message: 'Student is not active' });
+  // One identical response for: no account, wrong password, disabled account, locked account,
+  // inactive student. The login form must not reveal which phone numbers have accounts.
+  const allowed =
+    account &&
+    matched &&
+    account.status === 'Active' &&
+    !account.isLocked() &&
+    account.student &&
+    PORTAL_STUDENT_STATUSES.includes(account.student.status);
+
+  if (!allowed) {
+    await Promise.all([recordFailure(ipKey, IP_FAILURE_WINDOW_MS), recordFailure(accountKey, ACCOUNT_FAILURE_WINDOW_MS)]);
+    return res.status(401).json({ message: LOGIN_FAILED_MESSAGE });
   }
 
-  const matched = await account.matchPassword(password);
-
-  if (!matched) {
-    account.failedLoginAttempts = (account.failedLoginAttempts || 0) + 1;
-    if (account.failedLoginAttempts >= MAX_FAILED_ATTEMPTS) {
-      account.lockedUntil = new Date(Date.now() + LOCK_MS);
-    }
-    await account.save({ validateBeforeSave: false });
-    return invalidLogin(res);
-  }
-
+  await clearFailures(ipKey);
   account.failedLoginAttempts = 0;
   account.lockedUntil = null;
   account.lastLoginAt = new Date();
