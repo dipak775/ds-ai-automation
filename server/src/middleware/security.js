@@ -10,14 +10,10 @@ const DEFAULT_DEV_ORIGINS = [
 ];
 
 export function securityHeaders(req, res, next) {
-  res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
-  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  // helmet sets the main headers; these are the extras it does not cover.
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()');
   res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
-  if (process.env.NODE_ENV === 'production') {
-    res.setHeader('Strict-Transport-Security', 'max-age=15552000; includeSubDomains');
-  }
+  res.setHeader('Cache-Control', 'no-store');
   next();
 }
 
@@ -40,35 +36,7 @@ export function corsOptions() {
   };
 }
 
-export function rateLimit({ windowMs, max, message }) {
-  const hits = new Map();
-  const sweeper = setInterval(() => {
-    const now = Date.now();
-    for (const [key, value] of hits) if (value.resetAt <= now) hits.delete(key);
-  }, Math.max(windowMs, 60 * 1000));
-  sweeper.unref?.();
-
-  return function rateLimitMiddleware(req, res, next) {
-    const now = Date.now();
-    const key = `${req.ip || req.socket?.remoteAddress || 'unknown'}:${req.originalUrl.split('?')[0]}`;
-    const current = hits.get(key);
-
-    if (!current || current.resetAt <= now) {
-      hits.set(key, { count: 1, resetAt: now + windowMs });
-      return next();
-    }
-
-    current.count += 1;
-    hits.set(key, current);
-
-    if (current.count > max) {
-      res.setHeader('Retry-After', String(Math.ceil((current.resetAt - now) / 1000)));
-      return res.status(429).json({ message });
-    }
-
-    return next();
-  };
-}
+export { rateLimit } from './rateLimiter.js';
 
 function parseOriginList(value) {
   return String(value || '')

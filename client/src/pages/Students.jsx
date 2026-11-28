@@ -105,6 +105,17 @@ export default function Students() {
     const file = event.target.files?.[0];
     if (!file) return;
 
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+      window.alert('Please choose a PNG, JPG or WebP photo.');
+      event.target.value = '';
+      return;
+    }
+    if (file.size > 300 * 1024) {
+      window.alert('Photo is too large. Please use an image under 300 KB.');
+      event.target.value = '';
+      return;
+    }
+
     const reader = new FileReader();
     reader.onload = () => setForm((current) => ({ ...current, photoUrl: String(reader.result || '') }));
     reader.readAsDataURL(file);
@@ -563,5 +574,7 @@ function getEligibilityReason(student) {
 }
 
 function getCertificateId(student) {
+  // Server-issued random number. The old record-id based format is only a fallback for old data.
+  if (student.certificateId) return student.certificateId;
   return `DSCI-${String(student._id || student.phone || Date.now()).slice(-6).toUpperCase()}`;
 }

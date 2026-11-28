@@ -4,6 +4,8 @@ import { NoteAssignment } from '../models/NoteAssignment.js';
 import { QuestionAssignment } from '../models/QuestionAssignment.js';
 import { SharedNote } from '../models/SharedNote.js';
 import { SHARED_QUESTION_TYPES, SharedQuestion } from '../models/SharedQuestion.js';
+import { escapeRegex } from '../utils/safeRegex.js';
+import { enumOrThrow } from '../utils/validators.js';
 
 const DIFFICULTIES = ['Easy', 'Medium', 'Hard'];
 const objectId = (value) => mongoose.Types.ObjectId.isValid(value);
@@ -11,7 +13,6 @@ const text = (value) => String(value ?? '').trim();
 const answerProjection = '+correctOption +explanation +modelAnswer +detailedAnswer +keyPoints +solutionCode +codingExplanation';
 const questionSortFields = new Set(['createdAt', 'updatedAt', 'questionType', 'difficulty', 'marks', 'questionText', 'order']);
 const noteSortFields = new Set(['createdAt', 'updatedAt', 'title', 'order']);
-const escapeRegex = (value) => text(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 function pageInfo(query) {
   const page = Math.max(Number.parseInt(query.page, 10) || 1, 1);
@@ -190,8 +191,10 @@ export async function createCentralQuestion(req, res) {
 export async function listCentralQuestions(req, res) {
   const { page, limit, skip } = pageInfo(req.query);
   const filter = {};
-  if (req.query.questionType) filter.questionType = req.query.questionType;
-  if (req.query.difficulty) filter.difficulty = req.query.difficulty;
+  const questionType = enumOrThrow(req.query.questionType, SHARED_QUESTION_TYPES, 'question type');
+  const difficulty = enumOrThrow(req.query.difficulty, DIFFICULTIES, 'difficulty');
+  if (questionType) filter.questionType = questionType;
+  if (difficulty) filter.difficulty = difficulty;
   if (req.query.active === 'true' || req.query.active === 'false') filter.active = req.query.active === 'true';
   if (req.query.studentVisible === 'true' || req.query.studentVisible === 'false') filter.studentVisible = req.query.studentVisible === 'true';
   if (req.query.examEligible === 'true' || req.query.examEligible === 'false') filter.examEligible = req.query.examEligible === 'true';

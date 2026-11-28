@@ -16,10 +16,11 @@
     "verify:content-architecture": "node src/scripts/verifyStudentContentArchitecture.js",
     "test:content-runtime": "node src/tests/studentContentRuntime.test.js",
     "test:auth": "node src/tests/adminAuth.test.js",
-    "test": "npm run test:auth && npm run test:content-runtime",
+    "test": "npm run test:auth && npm run test:content-runtime && npm run test:security",
     "verify:release-archive": "node src/scripts/verifyReleaseArchive.js",
     "verify:unified-learning": "node src/scripts/verifyUnifiedLearningNavigation.js",
-    "report:exam-mapping-setup": "node src/scripts/reportExamMappingSetup.js"
+    "report:exam-mapping-setup": "node src/scripts/reportExamMappingSetup.js",
+    "test:security": "node src/tests/security.test.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
@@ -27,6 +28,8 @@
     "dotenv": "^16.6.1",
     "express": "^4.22.2",
     "express-async-errors": "^3.1.1",
+    "helmet": "^8.3.0",
+    "ioredis": "^5.11.1",
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^8.24.1",
     "openai": "^4.56.0"

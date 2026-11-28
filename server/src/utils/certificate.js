@@ -25,5 +25,5 @@ export function getCertificateEligibility(student) {
 }
 
 export function getCertificateId(student) {
-  return `DSCI-${String(student._id).slice(-6).toUpperCase()}`;
+  return student.certificateId || `DSCI-${String(student._id).slice(-6).toUpperCase()}`;
 }

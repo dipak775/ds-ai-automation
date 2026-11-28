@@ -60,7 +60,13 @@ export default function App() {
     setUser(session.user);
   }
 
-  function handleLogout() {
+  async function handleLogout() {
+    // Ask the server to revoke this session's token first, then clear it locally (best effort).
+    try {
+      await api('/auth/logout', { method: 'POST' });
+    } catch {
+      // offline or already expired: still log out locally
+    }
     clearSession();
     setUser(null);
   }

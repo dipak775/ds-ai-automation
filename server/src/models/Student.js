@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { generateCertificateId } from '../utils/certificateId.js';
 
 const studentSchema = new mongoose.Schema(
   {
@@ -7,7 +8,9 @@ const studentSchema = new mongoose.Schema(
     phone: { type: String, required: true, trim: true },
     whatsapp: { type: String, default: '', trim: true },
     email: { type: String, default: '', trim: true },
-    photoUrl: { type: String, default: '' },
+    photoUrl: { type: String, default: '', maxlength: 450000 },
+    // Random, unguessable public certificate number. Older records get one the first time it is needed.
+    certificateId: { type: String, unique: true, sparse: true, uppercase: true, trim: true },
     address: { type: String, default: '', trim: true },
     courseId: { type: mongoose.Schema.Types.ObjectId, ref: 'Course' },
     course: { type: String, required: true, trim: true },
@@ -26,5 +29,12 @@ const studentSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+// Assigned only when a record is first created. (A schema "default" would also be applied to old
+// records every time they are loaded, producing a different random ID on each request.)
+studentSchema.pre('validate', function assignCertificateId(next) {
+  if (this.isNew && !this.certificateId) this.certificateId = generateCertificateId();
+  next();
+});
 
 export const Student = mongoose.model('Student', studentSchema);

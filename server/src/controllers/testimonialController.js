@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import { Testimonial } from '../models/Testimonial.js';
 import { serializePublicTestimonial } from '../utils/publicSerializers.js';
+import { cleanImageReference } from '../utils/validators.js';
 
 const TEXT_LIMITS = {
   studentName: 100,
@@ -20,19 +21,6 @@ function cleanInteger(value, fallback = 0) {
   const number = Number(value);
   if (!Number.isFinite(number)) return fallback;
   return Math.max(-10000, Math.min(10000, Math.trunc(number)));
-}
-
-function cleanImageReference(value) {
-  const text = cleanString(value, 500);
-  if (!text) return '';
-  if (text.startsWith('/') && !text.includes('..')) return text;
-  try {
-    const url = new URL(text);
-    if (['http:', 'https:'].includes(url.protocol)) return url.toString();
-  } catch {
-    return '';
-  }
-  return '';
 }
 
 function cleanRating(value) {

@@ -11,4 +11,6 @@ const paymentSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+paymentSchema.index({ student: 1, paymentDate: -1 });
+
 export const Payment = mongoose.model('Payment', paymentSchema);

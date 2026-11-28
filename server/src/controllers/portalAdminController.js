@@ -3,6 +3,7 @@ import { Course } from '../models/Course.js';
 import { Enrollment } from '../models/Enrollment.js';
 import { Student } from '../models/Student.js';
 import { StudentAccount } from '../models/StudentAccount.js';
+import { escapeRegex } from '../utils/safeRegex.js';
 import {
   isValidPasswordPolicy,
   normalizePhone,
@@ -20,10 +21,6 @@ function duplicateResponse(res) {
 
 function cleanReason(value) {
   return String(value || '').trim().slice(0, 500);
-}
-
-function escapeRegex(value) {
-  return String(value || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 function getPagination(query) {
@@ -63,7 +60,7 @@ export async function listPortalAccounts(req, res) {
   }
 
   if (req.query.search) {
-    const term = escapeRegex(String(req.query.search).trim()).slice(0, 80);
+    const term = escapeRegex(req.query.search);
     if (term) {
       const students = await Student.find({
         $or: [

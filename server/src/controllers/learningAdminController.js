@@ -4,6 +4,7 @@ import { Course } from '../models/Course.js';
 import { CourseModule } from '../models/CourseModule.js';
 import { Note } from '../models/Note.js';
 import { Question } from '../models/Question.js';
+import { exactRegex } from '../utils/safeRegex.js';
 import {
   serializeAdminChapter,
   serializeAdminCourseModule,
@@ -114,7 +115,7 @@ async function loadChapterInChain(chapterId, courseId, moduleId, res, { requireA
 async function moduleTitleExists(courseId, title, excludeId) {
   const query = {
     course: courseId,
-    title: new RegExp(`^${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i')
+    title: exactRegex(title)
   };
   if (excludeId) query._id = { $ne: excludeId };
   return CourseModule.exists(query);
@@ -123,7 +124,7 @@ async function moduleTitleExists(courseId, title, excludeId) {
 async function chapterTitleExists(moduleId, title, excludeId) {
   const query = {
     module: moduleId,
-    title: new RegExp(`^${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i')
+    title: exactRegex(title)
   };
   if (excludeId) query._id = { $ne: excludeId };
   return Chapter.exists(query);

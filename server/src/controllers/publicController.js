@@ -1,6 +1,7 @@
 import { Course } from '../models/Course.js';
 import { InstituteProfile } from '../models/InstituteProfile.js';
 import { Lead } from '../models/Lead.js';
+import { cleanText, isEmail, phoneDigits } from '../utils/validators.js';
 import {
   serializePublicCourse,
   serializePublicLeadResponse,
@@ -10,11 +11,12 @@ import {
 const MAX_MESSAGE_LENGTH = 1000;
 
 function cleanString(value, maxLength = 500) {
-  return String(value || '').trim().slice(0, maxLength);
+  if (typeof value !== 'string' && typeof value !== 'number') return '';
+  return cleanText(String(value), maxLength);
 }
 
 function normalizePhone(value) {
-  return cleanString(value, 30).replace(/\s+/g, '');
+  return phoneDigits(cleanString(value, 30));
 }
 
 function validateRequired(fields) {
@@ -30,12 +32,11 @@ function validateRequired(fields) {
 }
 
 function validatePhone(phone) {
-  const digits = phone.replace(/\D/g, '');
-  return digits.length >= 10;
+  return /^\d{10}$/.test(phone);
 }
 
 function getMessage(value) {
-  const raw = String(value || '').trim();
+  const raw = typeof value === 'string' ? value.trim() : '';
 
   if (raw.length > MAX_MESSAGE_LENGTH) {
     const error = new Error(`Message must be ${MAX_MESSAGE_LENGTH} characters or less`);
@@ -43,7 +44,7 @@ function getMessage(value) {
     throw error;
   }
 
-  return raw;
+  return cleanText(raw, MAX_MESSAGE_LENGTH);
 }
 
 function buildNote({ activityMessage, message, preferredDate, preferredTime, guardianName, whatsapp, address }) {
@@ -59,11 +60,6 @@ function buildNote({ activityMessage, message, preferredDate, preferredTime, gua
   return parts.join('\n');
 }
 
-function appendNote(existingNotes, note) {
-  if (!note) return existingNotes || '';
-  return [existingNotes, note].filter(Boolean).join('\n\n');
-}
-
 function timelineActivity(message) {
   return {
     type: 'Website',
@@ -72,7 +68,19 @@ function timelineActivity(message) {
   };
 }
 
+// Bots fill every field, including the hidden "website" honeypot, and submit instantly.
+// They get a normal-looking success response so they cannot tell they were filtered.
+function looksLikeBot(body) {
+  if (typeof body.website === 'string' && body.website.trim()) return true;
+  const elapsed = Number(body.elapsedMs);
+  return Number.isFinite(elapsed) && elapsed >= 0 && elapsed < 1200;
+}
+
 async function createOrUpdateLead({ body, requestType, requiredFields, activityMessage, successMessage }) {
+  if (looksLikeBot(body)) {
+    return { status: 201, body: { success: true, message: successMessage } };
+  }
+
   const requiredError = validateRequired(requiredFields);
 
   if (requiredError) {
@@ -87,7 +95,14 @@ async function createOrUpdateLead({ body, requestType, requiredFields, activityM
   if (!validatePhone(phone)) {
     return {
       status: 400,
-      body: { success: false, message: 'Phone must be at least 10 digits' }
+      body: { success: false, message: 'Phone must be a valid 10 digit number' }
+    };
+  }
+
+  if (body.email && !isEmail(body.email)) {
+    return {
+      status: 400,
+      body: { success: false, message: 'Enter a valid email address' }
     };
   }
 
@@ -115,27 +130,14 @@ async function createOrUpdateLead({ body, requestType, requiredFields, activityM
   let lead = await Lead.findOne({ phone });
 
   if (lead) {
-    // Public submissions must never overwrite details an admin already verified (name, email,
-    // course, status). They only add a timeline entry and fill in blanks.
-    if (!lead.name && name) lead.name = name;
-    if (!lead.email && email) lead.email = email;
-    if (!lead.interestedCourse) lead.interestedCourse = interestedCourse;
-    lead.source = lead.source || 'Website';
-    lead.requestType = requestType;
-    lead.message = message || lead.message;
-    lead.preferredDate = preferredDate || lead.preferredDate;
-    lead.preferredTime = preferredTime || lead.preferredTime;
-    lead.pageUrl = pageUrl || lead.pageUrl;
-    lead.campaign = campaign || lead.campaign;
-    lead.notes = appendNote(lead.notes, note);
-    lead.timeline.push(timelineActivity(activityMessage));
-    lead.metadata = {
-      ...(lead.metadata || {}),
-      publicSource: 'Website',
-      guardianName: lead.metadata?.guardianName || guardianName,
-      whatsapp: lead.metadata?.whatsapp || whatsapp,
-      address: lead.metadata?.address || address
-    };
+    // A public visitor can only know a lead's phone number, so a repeat submission must not change
+    // anything an admin sees as verified (name, email, course, notes, message, status).
+    // It only adds a short timeline entry that the admin can read.
+    const detail = [activityMessage, message ? `Message: ${message.slice(0, 200)}` : '', preferredDate ? `Preferred date: ${preferredDate}` : '']
+      .filter(Boolean)
+      .join(' | ');
+    lead.timeline = (lead.timeline || []).slice(-49);
+    lead.timeline.push(timelineActivity(detail));
     await lead.save();
   } else {
     lead = await Lead.create({

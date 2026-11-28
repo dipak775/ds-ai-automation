@@ -5,6 +5,7 @@ import { LearningChapter } from '../models/LearningChapter.js';
 import { LearningSubject } from '../models/LearningSubject.js';
 import { SharedNote } from '../models/SharedNote.js';
 import { SHARED_QUESTION_TYPES, SharedQuestion } from '../models/SharedQuestion.js';
+import { escapeRegex } from '../utils/safeRegex.js';
 
 const TITLE_LIMIT = 180;
 const DESCRIPTION_LIMIT = 2000;
@@ -103,10 +104,6 @@ function isObjectId(value) {
 
 function idOf(value) {
   return value?._id?.toString?.() || value?.toString?.() || '';
-}
-
-function escapeRegex(value) {
-  return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 function isDuplicateKey(error) {
