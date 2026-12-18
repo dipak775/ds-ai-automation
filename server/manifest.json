@@ -1,0 +1,17 @@
+{
+  "name": "ds-java-course-content",
+  "version": "1.0.0",
+  "description": "Complete 34-chapter Java course content package for DS Computer Institute",
+  "chaptersCount": 34,
+  "filesPerChapter": [
+    "mcq.json",
+    "very_short.json",
+    "short.json",
+    "long.json",
+    "programming.json",
+    "notes.json"
+  ],
+  "totalFiles": 204,
+  "storageFormat": "JSON",
+  "status": "Validated (Read-Only Audit Completed)"
+}
