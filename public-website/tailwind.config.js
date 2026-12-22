@@ -5,19 +5,24 @@ export default {
     extend: {
       colors: {
         ds: {
-          blue: '#2563EB',
-          navy: '#0F172A',
-          gold: '#FBBF24',
-          sky: '#EAF4FF',
-          bg: '#F8FAFC',
+          blue: '#2447F5',
+          navy: '#0A1230',
+          gold: '#FF6B2C',
+          sky: '#E8EDFF',
+          bg: '#F4F7FF',
           card: '#FFFFFF',
-          text: '#0F172A',
-          muted: '#64748B',
-          border: '#E2E8F0',
+          text: '#0A1230',
+          muted: '#56627F',
+          border: '#D5DEF5',
         },
       },
+      fontFamily: {
+        sans: ['"IBM Plex Sans"', '"Noto Sans Bengali"', '"Noto Sans Devanagari"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        display: ['Sora', '"Noto Sans Bengali"', '"Noto Sans Devanagari"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        mono: ['"IBM Plex Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
+      },
       boxShadow: {
-        premium: '0 22px 60px rgba(15, 23, 42, 0.14)',
+        premium: '0 22px 60px rgba(10, 18, 48, 0.16)',
       },
     },
   },
