@@ -29,12 +29,13 @@ export function requireActiveEnrollment(paramName = 'courseId') {
       if (!enrollment || enrollment.status !== 'Active') return forbidden(res);
       if (!isAccessWindowValid(enrollment)) return forbidden(res, 'Course access window is not active');
 
-      const course = await Course.findById(courseId).select('active status');
+      const course = await Course.findById(courseId).select('active status title name');
       if (!course || course.active === false || course.status !== 'Active') {
         return forbidden(res, 'Course is not active');
       }
 
       req.enrollment = enrollment;
+      req.course = course;
       next();
     } catch (error) {
       return res.status(500).json({ message: 'Unable to verify course access' });

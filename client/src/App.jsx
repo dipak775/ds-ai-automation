@@ -7,7 +7,9 @@ import Courses from './pages/Courses.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import Leads from './pages/Leads.jsx';
 import Login from './pages/Login.jsx';
+import FeeReminders from './pages/FeeReminders.jsx';
 import Payments from './pages/Payments.jsx';
+import Reports from './pages/Reports.jsx';
 import Results from './pages/Results.jsx';
 import SharedCurriculum from './pages/SharedCurriculum.jsx';
 import Students from './pages/Students.jsx';
@@ -23,6 +25,8 @@ const navItems = [
   { id: 'students', label: 'Students' },
   { id: 'results', label: 'Exam Results' },
   { id: 'payments', label: 'Payments' },
+  { id: 'reminders', label: 'Fee Reminders' },
+  { id: 'reports', label: 'Student Reports' },
   { id: 'certificates', label: 'Certificates' },
   { id: 'ai', label: 'AI Tools' }
 ];
@@ -45,6 +49,8 @@ export default function App() {
     if (active === 'students') return <Students />;
     if (active === 'results') return <Results />;
     if (active === 'payments') return <Payments />;
+    if (active === 'reminders') return <FeeReminders />;
+    if (active === 'reports') return <Reports />;
     if (active === 'certificates') return <CertificateReport />;
     if (active === 'ai') return <AiTools />;
     return <Dashboard onNavigate={setActive} />;

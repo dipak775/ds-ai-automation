@@ -8,6 +8,7 @@ import {
   getPublicFeaturedCourses,
   getPublicSettings
 } from '../controllers/publicController.js';
+import { chat, chatStart } from '../controllers/publicChatController.js';
 import { listPublicTestimonials } from '../controllers/testimonialController.js';
 import { rateLimit } from '../middleware/rateLimiter.js';
 
@@ -27,6 +28,16 @@ const publicPhoneRateLimit = rateLimit({
   message: 'Too many submissions for this phone number. Please wait and try again.'
 });
 
+// The chatbot is public, so it gets its own limit per IP on top of the global one.
+const publicChatRateLimit = rateLimit({
+  name: 'public-chat',
+  windowMs: 15 * 60 * 1000,
+  max: 40,
+  message: 'You are sending messages too fast. Please wait a little and try again.'
+});
+
+router.get('/chat/start', chatStart);
+router.post('/chat', publicChatRateLimit, chat);
 router.get('/courses', getPublicCourses);
 router.get('/courses/featured', getPublicFeaturedCourses);
 router.get('/courses/:slug', getPublicCourseBySlug);

@@ -20,6 +20,12 @@ const sharedNoteSchema = new mongoose.Schema(
 
 sharedNoteSchema.index({ subject: 1, chapter: 1, active: 1, published: 1, order: 1 });
 sharedNoteSchema.index({ chapter: 1, order: 1 });
+// Powers the AI tutor's note search. "none" turns off English stemming, which would mangle code
+// and Bengali/Hindi words. Titles count most, then the summary, then the body.
+sharedNoteSchema.index(
+  { title: 'text', summary: 'text', content: 'text' },
+  { name: 'sharednote_text', weights: { title: 10, summary: 5, content: 1 }, default_language: 'none' }
+);
 
 // Later controllers must verify that the Chapter belongs to the Subject.
 export const SharedNote =

@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 const navItems = [
   { id: 'dashboard', label: 'Dashboard' },
   { id: 'courses', label: 'My Courses', views: ['courses', 'course-content', 'subject-content', 'chapter-content', 'legacy-learning-deprecated'] },
+  { id: 'tutor', label: 'Ask AI Tutor' },
   { id: 'results', label: 'My Results' },
   { id: 'profile', label: 'Profile' }
 ];

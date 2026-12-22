@@ -1,10 +1,26 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import { getMyInsights } from '../api/studentApi.js';
 import Badge from '../components/Badge.jsx';
 import InfoCard from '../components/InfoCard.jsx';
 import StateBlock from '../components/StateBlock.jsx';
 
 export default function Dashboard({ profile, courses, loading, onNavigate }) {
   const activeCourses = courses.length;
+  const [insights, setInsights] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    getMyInsights()
+      .then((data) => {
+        if (active) setInsights(data);
+      })
+      .catch(() => {
+        // The dashboard still works without insights.
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   return (
     <div className="page-stack">
@@ -24,6 +40,30 @@ export default function Dashboard({ profile, courses, loading, onNavigate }) {
           <p className="muted">Contact the Institute office if a purchased or approved course is missing.</p>
         </InfoCard>
       </div>
+
+      {insights ? (
+        <InfoCard title="My progress">
+          <p className="muted">
+            Attendance: <strong>{insights.attendancePercentage}%</strong>
+            {insights.recentAveragePercent !== null ? <> | Recent exam average: <strong>{insights.recentAveragePercent}%</strong></> : null}
+          </p>
+          {insights.weakChapters.length > 0 ? (
+            <>
+              <p className="muted">Chapters to practice again:</p>
+              <ul className="insight-list">
+                {insights.weakChapters.map((chapter) => (
+                  <li key={chapter.chapterId}>
+                    <span>{chapter.subjectTitle ? `${chapter.subjectTitle} / ` : ''}{chapter.chapterTitle}</span>
+                    <strong>{chapter.averagePercent}%</strong>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : null}
+          {insights.tips.map((tip) => <p key={tip} className="small-text">{tip}</p>)}
+          <button type="button" className="secondary-action" onClick={() => onNavigate('tutor')}>Ask AI Tutor</button>
+        </InfoCard>
+      ) : null}
 
       {loading ? (
         <StateBlock title="Loading dashboard..." />

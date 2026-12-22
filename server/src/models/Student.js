@@ -30,6 +30,8 @@ const studentSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+studentSchema.index({ status: 1, feeStatus: 1 });
+
 // Assigned only when a record is first created. (A schema "default" would also be applied to old
 // records every time they are loaded, producing a different random ID on each request.)
 studentSchema.pre('validate', function assignCertificateId(next) {

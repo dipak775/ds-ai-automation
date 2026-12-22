@@ -20,6 +20,10 @@ import {
   listSharedCurriculumSubjects
 } from '../controllers/studentSharedCurriculumController.js';
 import { studentAuth } from '../middleware/studentAuth.js';
+import { requireNotesAccess } from '../middleware/studentAccess.js';
+import { rateLimit } from '../middleware/rateLimiter.js';
+import { askTutor } from '../controllers/studentTutorController.js';
+import { getMyInsights } from '../controllers/studentInsightsController.js';
 import {
   getAssignedNote,
   getAssignedQuestion,
@@ -28,8 +32,15 @@ import {
 
 const router = express.Router();
 
+const studentKey = (req) => String(req.student?._id || 'anon');
+// The tutor can cost money, so limit per student: a short burst limit and a daily cap.
+const tutorBurstLimit = rateLimit({ name: 'tutor-burst', windowMs: 60 * 1000, max: 6, keyFn: studentKey, message: 'Please wait a minute before asking more questions.' });
+const tutorDailyLimit = rateLimit({ name: 'tutor-day', windowMs: 24 * 60 * 60 * 1000, max: 60, keyFn: studentKey, message: 'You have reached today\'s question limit. Please try again tomorrow.' });
+
 router.post('/auth/login', loginStudent);
 router.get('/profile', studentAuth, getStudentProfile);
+router.get('/insights', studentAuth, getMyInsights);
+router.post('/tutor/courses/:courseId/ask', studentAuth, tutorBurstLimit, tutorDailyLimit, requireNotesAccess('courseId'), askTutor);
 router.get('/courses', studentAuth, listMyCourses);
 router.get('/shared-curriculum/courses', studentAuth, listSharedCurriculumCourses);
 router.get('/shared-curriculum/courses/:courseId', studentAuth, getSharedCurriculumCourse);

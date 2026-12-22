@@ -231,7 +231,7 @@ function getCodingCourses(activeCourses) {
   ]);
 }
 
-async function findMockCourses(form) {
+export async function findMockCourses(form) {
   const terms = getCourseSearchTerms(form);
   const activeCourses = await Course.find({ status: 'Active' }).sort({ title: 1 }).lean();
 

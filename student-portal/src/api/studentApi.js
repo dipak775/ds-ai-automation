@@ -79,6 +79,21 @@ export function submitExam(attemptId, answers) {
   });
 }
 
+export function getMyInsights() {
+  return request('/insights');
+}
+
+export function askTutor(courseId, payload) {
+  return request(`/tutor/courses/${encodeURIComponent(courseId)}/ask`, {
+    method: 'POST',
+    body: {
+      question: payload.question,
+      subjectId: payload.subjectId || undefined,
+      chapterId: payload.chapterId || undefined
+    }
+  });
+}
+
 export function getMyResults(filters = {}) {
   const query = new URLSearchParams();
   const limit = Math.min(Math.max(Number(filters.limit) || 20, 1), 100);

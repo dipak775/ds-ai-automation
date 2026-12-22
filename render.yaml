@@ -34,6 +34,15 @@ services:
           property: connectionString
       - key: ADMIN_TOKEN_TTL
         value: 12h
+      # Optional: automatic WhatsApp fee reminders (see docs/NEW_FEATURES.md). Leave unset for manual mode.
+      - key: REMINDER_PROVIDER
+        sync: false
+      - key: WHATSAPP_CLOUD_TOKEN
+        sync: false
+      - key: WHATSAPP_PHONE_NUMBER_ID
+        sync: false
+      - key: WHATSAPP_REMINDER_TEMPLATE
+        sync: false
 
   - type: web
     name: ds-ai-automation-admin

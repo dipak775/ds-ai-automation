@@ -18,5 +18,6 @@ const resultSchema = new mongoose.Schema(
 resultSchema.index({ student: 1, course: 1, submittedAt: -1 });
 resultSchema.index({ enrollment: 1, submittedAt: -1 });
 resultSchema.index({ status: 1, submittedAt: -1 });
+resultSchema.index({ student: 1, submittedAt: -1 });
 
 export const Result = mongoose.model('Result', resultSchema);

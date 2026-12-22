@@ -12,6 +12,7 @@ import Login from './pages/Login.jsx';
 import Profile from './pages/Profile.jsx';
 import ResultDetail from './pages/ResultDetail.jsx';
 import Results from './pages/Results.jsx';
+import Tutor from './pages/Tutor.jsx';
 import SharedCurriculumChapter from './pages/SharedCurriculumChapter.jsx';
 import SharedCurriculumCourse from './pages/SharedCurriculumCourse.jsx';
 import SharedCurriculumSubject from './pages/SharedCurriculumSubject.jsx';
@@ -189,6 +190,7 @@ export default function App() {
 
 function renderRoute(route, selected, context) {
   if (route.view === 'profile') return <Profile profile={context.profile} loading={context.coursesLoading} />;
+  if (route.view === 'tutor') return <Tutor courses={context.courses} loading={context.coursesLoading} />;
   if (route.view === 'results') return <Results onNavigate={context.navigate} />;
   if (route.view === 'result') return <ResultDetail resultSummary={selected.result} resultId={route.params.resultId} onNavigate={context.navigate} />;
   if (route.view === 'course-content' && route.params.courseId) {
@@ -229,6 +231,7 @@ function parseHash() {
   const parts = window.location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
   if (parts[0] === 'login') return { view: 'login', params: {} };
   if (parts[0] === 'profile') return { view: 'profile', params: {} };
+  if (parts[0] === 'tutor') return { view: 'tutor', params: {} };
   if (parts[0] === 'results' && parts.length === 1) return { view: 'results', params: {} };
   if (parts[0] === 'results' && parts.length === 2) return { view: 'result', params: { resultId: decodeURIComponent(parts[1]) } };
   if (parts[0] === 'exams' && parts.length === 2) return { view: 'active-exam', params: { attemptId: decodeURIComponent(parts[1]) } };
@@ -271,6 +274,7 @@ function parseHash() {
 
 function routeToHash(view, params = {}) {
   if (view === 'profile') return '#/profile';
+  if (view === 'tutor') return '#/tutor';
   if (view === 'results') return '#/results';
   if (view === 'result') return `#/results/${encodeURIComponent(params.result.id)}`;
   if (view === 'courses') return '#/courses';

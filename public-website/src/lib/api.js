@@ -67,3 +67,14 @@ export function submitAdmission(data) {
     body: JSON.stringify(data),
   });
 }
+
+export function getChatStart(language = 'en') {
+  return request(`/chat/start?lang=${encodeURIComponent(language)}`);
+}
+
+export function sendChatMessage(message, language = 'en') {
+  return request('/chat', {
+    method: 'POST',
+    body: JSON.stringify({ message, language }),
+  });
+}

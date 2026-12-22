@@ -16,11 +16,12 @@
     "verify:content-architecture": "node src/scripts/verifyStudentContentArchitecture.js",
     "test:content-runtime": "node src/tests/studentContentRuntime.test.js",
     "test:auth": "node src/tests/adminAuth.test.js",
-    "test": "npm run test:auth && npm run test:content-runtime && npm run test:security",
+    "test": "npm run test:auth && npm run test:content-runtime && npm run test:security && npm run test:features",
     "verify:release-archive": "node src/scripts/verifyReleaseArchive.js",
     "verify:unified-learning": "node src/scripts/verifyUnifiedLearningNavigation.js",
     "report:exam-mapping-setup": "node src/scripts/reportExamMappingSetup.js",
-    "test:security": "node src/tests/security.test.js"
+    "test:security": "node src/tests/security.test.js",
+    "test:features": "node src/tests/newFeatures.test.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
