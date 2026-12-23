@@ -46,7 +46,7 @@ export default function AppShell({ children, route, student, onNavigate, onLogou
             Menu
           </button>
           <div>
-            <p className="header-eyebrow">Welcome</p>
+            <p className="header-eyebrow">Signed in as</p>
             <h1>{student?.name || 'Student'}</h1>
           </div>
           <button type="button" className="logout-button" onClick={onLogout}>

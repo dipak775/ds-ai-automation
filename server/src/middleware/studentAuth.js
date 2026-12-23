@@ -23,6 +23,10 @@ export async function studentAuth(req, res, next) {
 
     if (!account || !account.student) return unauthorized(res, 'Student account not found');
     if (account.status !== 'Active') return res.status(403).json({ message: 'Student account disabled' });
+    // A password change or admin reset signs out every older token (other phones, shared PCs).
+    if ((decoded.tv || 0) !== (account.tokenVersion || 0)) {
+      return unauthorized(res, 'Your password was changed. Please sign in again.');
+    }
     if (account.isLocked()) return res.status(403).json({ message: 'Student account locked' });
     if (String(account.student._id) !== String(decoded.studentId)) return unauthorized(res, 'Invalid student token');
     if (account.student.status && !PORTAL_STUDENT_STATUSES.includes(account.student.status)) {

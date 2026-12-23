@@ -1,4 +1,4 @@
-import { clearStudentSession, getStudentToken, setStudentSession } from '../auth/studentSession.js';
+import { clearStudentSession, getStudentSession, getStudentToken, getSavedAttempt, setFlash, setLoginNotice, setStudentSession } from '../auth/studentSession.js';
 
 const apiBaseUrl = String(import.meta.env.VITE_API_BASE_URL || '/api/v1/student').replace(/\/+$/, '');
 
@@ -12,6 +12,14 @@ export async function loginStudent(credentials) {
     auth: false
   });
   setStudentSession({ token: data.token, student: data.student });
+  return data;
+}
+
+export async function changePassword({ currentPassword, newPassword }) {
+  const data = await request('/auth/change-password', { method: 'POST', body: { currentPassword, newPassword } });
+  // The server signed every older token out, so keep this device logged in with the fresh one.
+  setFlash(data.message || 'Password changed.');
+  setStudentSession({ token: data.token, student: getStudentSession()?.student });
   return data;
 }
 
@@ -136,7 +144,14 @@ async function request(path, options = {}) {
   const data = await response.json().catch(() => ({}));
 
   if (response.status === 401) {
-    clearStudentSession();
+    // A wrong password at the login form is not an expired session. Otherwise the login ran out
+    // (or the password changed): go back to the login page but keep any exam answers.
+    if (options.auth !== false) {
+      setLoginNotice(getSavedAttempt()
+        ? 'Your login expired. Sign in again and your exam will continue with your saved answers.'
+        : 'Your login expired. Please sign in again.');
+      clearStudentSession({ keepAttempt: true });
+    }
     throw new StudentApiError(data.message || 'Login expired. Please sign in again.', 401, data);
   }
 

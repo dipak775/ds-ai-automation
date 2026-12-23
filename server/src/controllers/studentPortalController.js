@@ -25,7 +25,8 @@ function signStudentToken(account) {
       sub: account._id.toString(),
       studentId: account.student._id.toString(),
       role: 'student',
-      tokenType: 'student'
+      tokenType: 'student',
+      tv: account.tokenVersion || 0
     },
     process.env.JWT_SECRET,
     { algorithm: 'HS256', expiresIn: '8h' }
@@ -77,6 +78,47 @@ export async function loginStudent(req, res) {
   res.json({
     token: signStudentToken(account),
     ...serializeStudentProfile(account.student, account)
+  });
+}
+
+const PASSWORD_CHANGE_FAILURE_LIMIT = 5;
+const PASSWORD_CHANGE_WINDOW_MS = 15 * 60 * 1000;
+
+// POST /api/v1/student/auth/change-password
+// Wrong "current password" answers use 400, not 401, because the portal treats 401 as "login expired".
+export async function changeStudentPassword(req, res) {
+  const currentPassword = typeof req.body?.currentPassword === 'string' ? req.body.currentPassword : '';
+  const newPassword = typeof req.body?.newPassword === 'string' ? req.body.newPassword : '';
+
+  if (!currentPassword || !newPassword) return res.status(400).json({ message: 'Current and new password are required' });
+  if (currentPassword.length > 200 || newPassword.length > 200) return res.status(400).json({ message: 'Password is too long' });
+
+  const key = `pwchange:${req.studentAccount._id}`;
+  if ((await failureCount(key)) >= PASSWORD_CHANGE_FAILURE_LIMIT) {
+    res.setHeader('Retry-After', String(Math.ceil(PASSWORD_CHANGE_WINDOW_MS / 1000)));
+    return res.status(429).json({ message: 'Too many wrong attempts. Please wait a few minutes and try again.' });
+  }
+  if (!isValidPasswordPolicy(newPassword)) {
+    return res.status(400).json({ message: 'New password must be at least 8 characters and include a letter and a number' });
+  }
+  if (newPassword === currentPassword) {
+    return res.status(400).json({ message: 'New password must be different from the current password' });
+  }
+
+  const account = await StudentAccount.findById(req.studentAccount._id).select('+password');
+  if (!account || !(await bcrypt.compare(currentPassword, account.password))) {
+    await recordFailure(key, PASSWORD_CHANGE_WINDOW_MS);
+    return res.status(400).json({ message: 'Current password is incorrect' });
+  }
+
+  account.password = newPassword; // hashed by the model; also moves passwordChangedAt forward
+  await account.save({ validateBeforeSave: false });
+  await clearFailures(key);
+
+  // Every older token stops working. This device gets a fresh one so the student stays signed in.
+  res.json({
+    message: 'Password changed. Other devices have been signed out.',
+    token: signStudentToken({ _id: account._id, student: req.student, tokenVersion: account.tokenVersion })
   });
 }
 

@@ -383,6 +383,9 @@ async function run() {
       courseId: fx.certificate._id, subjectId: fx.subject._id, chapterId: fx.chapter._id, questionCount: 1
     }).expect(201);
     assert.equal(start.body.questions.length, 1);
+    // the portal corrects a wrong device clock with these two values
+    assert.ok(Math.abs(Date.parse(start.body.serverTime) - Date.now()) < 5000);
+    assert.equal(start.body.passMarkPercent, 40);
     assert.equal(String(start.body.subject.id), String(fx.subject._id));
     assert.equal(String(start.body.learningChapter.id), String(fx.chapter._id));
     const stored = await ExamAttempt.findById(start.body.attemptId);
@@ -393,6 +396,7 @@ async function run() {
     await request(app).delete(`/api/v1/admin/learning/exam-mappings/${fx.examMappingId}`).set(auth(adminToken)).expect(200);
     const resumed = await request(app).get(`/api/v1/student/exams/${start.body.attemptId}/questions`).set(auth(tokens[0])).expect(200);
     assert.equal(resumed.body.questions.length, 1);
+    assert.ok(resumed.body.serverTime && resumed.body.expiresAt);
     assert.equal(String(resumed.body.subject.id), String(fx.subject._id));
     assert.equal(String(resumed.body.learningChapter.id), String(fx.chapter._id));
     const submit = await request(app).post(`/api/v1/student/exams/${start.body.attemptId}/submit`).set(auth(tokens[0])).send({

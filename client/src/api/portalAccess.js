@@ -22,6 +22,13 @@ export function disablePortalAccount(studentId) {
   });
 }
 
+export function resetPortalPassword(studentId) {
+  return api(`/v1/admin/portal-accounts/${studentId}/reset-password`, {
+    method: 'POST',
+    body: JSON.stringify({})
+  });
+}
+
 export function grantEnrollment(payload) {
   return api('/v1/admin/enrollments', {
     method: 'POST',

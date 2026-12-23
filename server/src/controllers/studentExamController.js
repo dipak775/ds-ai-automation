@@ -97,6 +97,9 @@ function serializeExamPayload(attempt, questions, context = {}) {
     ...(context.learningChapter ? { learningChapter: serializeMinimalChapter(context.learningChapter) } : {}),
     startedAt: attempt.startedAt,
     expiresAt: attempt.expiresAt,
+    // The portal uses serverTime to correct a wrong clock on the student's device.
+    serverTime: new Date().toISOString(),
+    passMarkPercent: PASS_PERCENTAGE,
     totalQuestions: questions.length,
     totalMarks: attempt.totalMarks || questions.reduce((sum, question) => sum + (question.marks || 1), 0),
     questions

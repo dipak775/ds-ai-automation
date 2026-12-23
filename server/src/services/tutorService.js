@@ -140,11 +140,11 @@ export function notesOnlyAnswer(passages) {
   const body = passages
     .map((passage, index) => `${index + 1}. ${passage.title}\n${passage.text.trim()}`)
     .join('\n\n');
-  return `Tomar notes theke ei ongsho gulo tomar proshner sathe sobcheye mile:\n\n${body}`.slice(0, MAX_ANSWER_CHARS);
+  return `These parts of your notes match your question best:\n\n${body}`.slice(0, MAX_ANSWER_CHARS);
 }
 
 export const NOT_FOUND_ANSWER =
-  'Ei proshner uttor ami tomar course-er notes-e khuje pai ni. Proshno ta ektu alada bhabe likhe dekho, ba tomar teacher-ke jiggesh koro.';
+  'I could not find the answer to this in your course notes. Try asking in different words, or ask your teacher.';
 
 export function buildTutorMessages({ question, passages, courseTitle }) {
   const notes = passages.map((passage, index) => `[Note ${index + 1}: ${passage.title}]\n${passage.text}`).join('\n\n');

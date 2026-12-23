@@ -41,6 +41,7 @@ const tutor = await import('../services/tutorService.js');
 const perf = await import('../services/performanceService.js');
 const bot = await import('../services/enquiryBotService.js');
 const { cached } = await import('../utils/cache.js');
+const portalAdmin = await import('../controllers/portalAdminController.js');
 
 // Make sure every index (including the new text index) exists before any query runs.
 await Promise.all(Object.values(mongoose.models).map((model) => model.init()));
@@ -517,6 +518,99 @@ await test('report cache returns the same data inside its window and recomputes 
   assert.deepEqual(await cached('test:key2', 0, compute), { value: 2 });
   await wait(5);
   assert.deepEqual(await cached('test:key2', 0, compute), { value: 3 });
+});
+
+// ======================= STUDENT PASSWORD =======================
+const changePassword = (headers, body) => api.post('/api/v1/student/auth/change-password').set(headers).send(body);
+const studentLogin2 = (phone, password) => api.post('/api/v1/student/auth/login').set('X-Forwarded-For', freshIp()).send({ phone, password });
+
+await test('student can change their own password; old password and old tokens stop working', async () => {
+  const s = await portal();
+  const phone = s.student.phone;
+  const otherDevice = (await studentLogin2(phone, 'Portal12345!')).body.token;
+
+  assert.equal((await api.post('/api/v1/student/auth/change-password').send({})).status, 401);
+  assert.equal((await changePassword(s.headers, {})).status, 400);
+  assert.equal((await changePassword(s.headers, { currentPassword: 'Portal12345!', newPassword: 'short1' })).status, 400);
+  assert.equal((await changePassword(s.headers, { currentPassword: 'Portal12345!', newPassword: 'onlyletters' })).status, 400);
+  assert.equal((await changePassword(s.headers, { currentPassword: 'Portal12345!', newPassword: 'Portal12345!' })).status, 400);
+  assert.equal((await changePassword(s.headers, { currentPassword: { $ne: 1 }, newPassword: 'NewPass9999' })).status, 400);
+  const wrong = await changePassword(s.headers, { currentPassword: 'wrong-password1', newPassword: 'NewPass9999' });
+  assert.equal(wrong.status, 400);
+  assert.match(wrong.body.message, /incorrect/i);
+
+  const ok = await changePassword(s.headers, { currentPassword: 'Portal12345!', newPassword: 'NewPass9999' });
+  assert.equal(ok.status, 200, JSON.stringify(ok.body));
+  assert.ok(ok.body.token);
+  assert.equal(JSON.stringify(ok.body).includes('NewPass9999'), false);
+
+  // this device keeps working with the fresh token, every older token is signed out
+  const fresh = { Authorization: `Bearer ${ok.body.token}` };
+  assert.equal((await api.get('/api/v1/student/profile').set(fresh)).status, 200);
+  assert.equal((await api.get('/api/v1/student/profile').set(s.headers)).status, 401);
+  const stale = await api.get('/api/v1/student/profile').set({ Authorization: `Bearer ${otherDevice}` });
+  assert.equal(stale.status, 401);
+  assert.match(stale.body.message, /password was changed/i);
+
+  assert.equal((await studentLogin2(phone, 'Portal12345!')).status, 401);
+  assert.equal((await studentLogin2(phone, 'NewPass9999')).status, 200);
+  const stored = await StudentAccount.findOne({ student: s.student._id }).select('+password');
+  assert.notEqual(stored.password, 'NewPass9999');
+  assert.match(stored.password, /^\$2[aby]\$/);
+  assert.equal(stored.tokenVersion, 1);
+});
+
+await test('guessing the current password is rate limited', async () => {
+  const s = await portal();
+  const codes = [];
+  for (let i = 0; i < 7; i += 1) codes.push((await changePassword(s.headers, { currentPassword: `wrong-guess-${i}x1`, newPassword: 'NewPass9999' })).status);
+  assert.deepEqual(codes, [400, 400, 400, 400, 400, 429, 429]);
+  // even the right password is refused while the lock is on
+  assert.equal((await changePassword(s.headers, { currentPassword: 'Portal12345!', newPassword: 'NewPass9999' })).status, 429);
+});
+
+await test('admin can reset a student password: generated once, old password and sessions end', async () => {
+  const s = await portal();
+  const url = (id) => `/api/v1/admin/portal-accounts/${id}/reset-password`;
+  assert.equal((await api.post(url(s.student._id)).send({})).status, 401);
+  assert.equal((await api.post(url('bad-id')).set(auth).send({})).status, 400);
+  assert.equal((await api.post(url(new mongoose.Types.ObjectId())).set(auth).send({})).status, 404);
+  assert.equal((await api.post(url(s.student._id)).set(auth).send({ newPassword: 'weak' })).status, 400);
+
+  const reset = await api.post(url(s.student._id)).set(auth).send({});
+  assert.equal(reset.status, 200);
+  assert.equal(reset.body.generated, true);
+  assert.match(reset.body.password, /^(?=.*[A-Za-z])(?=.*\d)[A-Za-z0-9]{10}$/);
+  assert.equal(reset.headers['cache-control'], 'no-store');
+
+  assert.equal((await api.get('/api/v1/student/profile').set(s.headers)).status, 401);
+  assert.equal((await studentLogin2(s.student.phone, 'Portal12345!')).status, 401);
+  assert.equal((await studentLogin2(s.student.phone, reset.body.password)).status, 200);
+
+  // the password is not readable through any admin listing
+  const listing = await api.get('/api/v1/admin/portal-accounts').set(auth);
+  assert.equal(listing.status, 200);
+  assert.equal(JSON.stringify(listing.body).includes(reset.body.password), false);
+
+  const chosen = await api.post(url(s.student._id)).set(auth).send({ newPassword: 'Chosen98765' });
+  assert.equal(chosen.status, 200);
+  assert.equal(chosen.body.generated, false);
+  assert.equal(chosen.body.password, undefined);
+  assert.equal((await studentLogin2(s.student.phone, 'Chosen98765')).status, 200);
+
+  await StudentAccount.updateOne({ student: s.student._id }, { status: 'Disabled' });
+  assert.equal((await api.post(url(s.student._id)).set(auth).send({})).status, 409);
+});
+
+await test('temporary passwords are strong, random and always valid', () => {
+  const seen = new Set();
+  for (let i = 0; i < 200; i += 1) {
+    const value = portalAdmin.generateTemporaryPassword();
+    assert.match(value, /^(?=.*[A-Za-z])(?=.*\d)[A-Za-z0-9]{10}$/);
+    assert.equal(/[0OIl1]/.test(value), false, `look-alike character in ${value}`);
+    seen.add(value);
+  }
+  assert.equal(seen.size, 200);
 });
 
 console.log(`New feature tests passed: ${n}`);

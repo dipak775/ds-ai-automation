@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { submitExam } from '../api/studentApi.js';
 import { clearSavedAttempt, saveAttemptState } from '../auth/studentSession.js';
 import ExamTimer from '../components/ExamTimer.jsx';
@@ -12,6 +12,9 @@ export default function ActiveExam({ attempt, context, restoredAnswers = {}, onS
   const [confirmSubmit, setConfirmSubmit] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  // How far this device's clock is from the server's, measured when the exam screen opened.
+  const [clockOffsetMs] = useState(() => (attempt.serverTime ? Date.parse(attempt.serverTime) - Date.now() : 0) || 0);
+  const timeIsUp = useRef(false);
 
   const answeredCount = Object.keys(answers).length;
   const unansweredCount = Math.max(questions.length - answeredCount, 0);
@@ -44,6 +47,7 @@ export default function ActiveExam({ attempt, context, restoredAnswers = {}, onS
     if (submitting) return;
     const submissionAnswers = Object.entries(answers).map(([questionId, selectedOption]) => ({ questionId, selectedOption }));
     if (new Set(submissionAnswers.map((answer) => answer.questionId)).size !== submissionAnswers.length) {
+      timeIsUp.current = false;
       setError('Duplicate answers detected. Reload the attempt and try again.');
       return;
     }
@@ -59,6 +63,7 @@ export default function ActiveExam({ attempt, context, restoredAnswers = {}, onS
         onExpired(err.message);
       } else if (err.status === 409) {
         clearSavedAttempt();
+        timeIsUp.current = false; // nothing left to retry
         setError('This attempt is already finalized.');
       } else {
         setError(err.message);
@@ -67,6 +72,19 @@ export default function ActiveExam({ attempt, context, restoredAnswers = {}, onS
       setSubmitting(false);
     }
   }, [answers, attempt.attemptId, onExpired, onSubmitted, submitting]);
+
+  // When time is up the answers are submitted automatically. If that fails (for example the network
+  // dropped), try again every 5 seconds instead of hammering the server, until it works or the server says no.
+  useEffect(() => {
+    if (!timeIsUp.current || !error || submitting) return undefined;
+    const retry = window.setTimeout(() => finalize(), 5000);
+    return () => window.clearTimeout(retry);
+  }, [error, submitting, finalize]);
+
+  const handleTimeUp = useCallback(() => {
+    timeIsUp.current = true;
+    finalize();
+  }, [finalize]);
 
   if (!questions.length) {
     return <StateBlock title="No questions available" text="This attempt cannot be displayed." action={<button type="button" className="secondary-action" onClick={() => onNavigate('courses')}>Return to My Courses</button>} />;
@@ -78,12 +96,12 @@ export default function ActiveExam({ attempt, context, restoredAnswers = {}, onS
         <div>
           <p className="eyebrow">Active Exam</p>
           <h2>{context.chapter.title}</h2>
-          <p className="muted">Pass mark: 40%</p>
+          <p className="muted">Pass mark: {attempt.passMarkPercent || 40}%</p>
         </div>
-        <ExamTimer expiresAt={attempt.expiresAt} onExpired={finalize} />
+        <ExamTimer expiresAt={attempt.expiresAt} clockOffsetMs={clockOffsetMs} onExpired={handleTimeUp} />
       </section>
 
-      {error ? <div className="form-error">{error}</div> : null}
+      {error ? <div className="form-error">{error}{timeIsUp.current && !submitting ? ' Trying again in a few seconds...' : ''}</div> : null}
 
       <section className="question-card">
         <div className="question-meta">

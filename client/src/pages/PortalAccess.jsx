@@ -3,6 +3,7 @@ import { api } from '../api/client.js';
 import {
   createOrActivatePortalAccount,
   disablePortalAccount,
+  resetPortalPassword,
   getStudentPortalSummary,
   grantEnrollment,
   revokeEnrollment
@@ -28,6 +29,9 @@ export default function PortalAccess() {
   const [enrollmentForm, setEnrollmentForm] = useState(emptyEnrollmentForm);
   const [showPassword, setShowPassword] = useState(false);
   const [disableConfirm, setDisableConfirm] = useState(false);
+  const [resetConfirm, setResetConfirm] = useState(false);
+  const [tempPassword, setTempPassword] = useState('');
+  const [copied, setCopied] = useState(false);
   const [revokeTarget, setRevokeTarget] = useState(null);
   const [revokeReason, setRevokeReason] = useState('');
   const [loading, setLoading] = useState(true);
@@ -73,6 +77,9 @@ export default function PortalAccess() {
 
     setSummaryLoading(true);
     setDisableConfirm(false);
+    setResetConfirm(false);
+    setTempPassword('');
+    setCopied(false);
     setRevokeTarget(null);
     setRevokeReason('');
     try {
@@ -128,6 +135,37 @@ export default function PortalAccess() {
       setMessage({ type: 'error', text: err.message });
     } finally {
       setSubmitting('');
+    }
+  }
+
+  // Makes a new temporary password. It is shown once here and is never stored in readable form.
+  async function handleResetPassword() {
+    if (!selectedStudentId) return;
+    if (!resetConfirm) {
+      setResetConfirm(true);
+      return;
+    }
+    setSubmitting('reset');
+    setMessage({ type: '', text: '' });
+    setCopied(false);
+    try {
+      const result = await resetPortalPassword(selectedStudentId);
+      setTempPassword(result.password || '');
+      setMessage({ type: 'success', text: 'Password reset. The student is signed out everywhere. Give them the new password below.' });
+    } catch (err) {
+      setMessage({ type: 'error', text: err.message });
+    } finally {
+      setSubmitting('');
+      setResetConfirm(false);
+    }
+  }
+
+  async function copyTempPassword() {
+    try {
+      await navigator.clipboard.writeText(tempPassword);
+      setCopied(true);
+    } catch {
+      setCopied(false);
     }
   }
 
@@ -269,6 +307,27 @@ export default function PortalAccess() {
 
             {account?.status === 'Active' ? (
               <div className="space-y-3">
+                {tempPassword && (
+                  <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm">
+                    <p className="font-semibold text-ink">New temporary password (shown only once)</p>
+                    <p className="mt-2 flex flex-wrap items-center gap-3">
+                      <code className="rounded bg-white px-3 py-1.5 font-mono text-base font-bold tracking-wider text-ink">{tempPassword}</code>
+                      <button type="button" onClick={copyTempPassword} className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+                        {copied ? 'Copied' : 'Copy'}
+                      </button>
+                    </p>
+                    <p className="mt-2 text-xs text-slate-600">Tell the student this password. They can change it from Profile after logging in. Once you leave this page it cannot be shown again.</p>
+                  </div>
+                )}
+                {resetConfirm && <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">This signs the student out everywhere. Click Reset Password again to confirm.</p>}
+                <button
+                  type="button"
+                  disabled={submitting === 'reset'}
+                  onClick={handleResetPassword}
+                  className="mr-3 rounded-md bg-teal-50 px-4 py-2 text-sm font-semibold text-teal-800 hover:bg-teal-100 disabled:opacity-60"
+                >
+                  {submitting === 'reset' ? 'Resetting...' : 'Reset Password'}
+                </button>
                 {disableConfirm && <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">Click Disable again to confirm.</p>}
                 <button
                   type="button"

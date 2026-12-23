@@ -1,5 +1,6 @@
 const sessionKey = 'ds_student_portal_session';
 const attemptKey = 'ds_student_portal_active_attempt';
+const noticeKey = 'ds_student_portal_notice';
 const authEventName = 'student-portal-auth-change';
 
 export function getStudentToken() {
@@ -36,10 +37,32 @@ export function setStudentSession(session) {
   notifyAuthChange();
 }
 
-export function clearStudentSession() {
+// A normal logout wipes everything. When the login simply expired, keepAttempt keeps the exam answers
+// so the student can sign in again and carry on.
+export function clearStudentSession({ keepAttempt = false } = {}) {
   sessionStorage.removeItem(sessionKey);
-  clearSavedAttempt();
+  if (!keepAttempt) clearSavedAttempt();
   notifyAuthChange();
+}
+
+export function setLoginNotice(message) {
+  sessionStorage.setItem(noticeKey, message);
+}
+
+export function setFlash(message) {
+  sessionStorage.setItem('ds_student_portal_flash', message);
+}
+
+export function takeFlash() {
+  const message = sessionStorage.getItem('ds_student_portal_flash') || '';
+  sessionStorage.removeItem('ds_student_portal_flash');
+  return message;
+}
+
+export function takeLoginNotice() {
+  const message = sessionStorage.getItem(noticeKey) || '';
+  sessionStorage.removeItem(noticeKey);
+  return message;
 }
 
 export function getSavedAttempt() {

@@ -63,7 +63,7 @@ export default function Tutor({ courses, loading }) {
       ) : null}
 
       <section className="tutor-chat" aria-live="polite">
-        {messages.length === 0 ? <p className="muted">Example: "for loop ki ar kibhabe likhi?"</p> : null}
+        {messages.length === 0 ? <p className="muted">Example: "What is a for loop in Python?"</p> : null}
         {messages.map((message, index) => (
           <div key={index} className={`tutor-bubble ${message.role}`}>
             <p className="tutor-text">{message.text}</p>

@@ -1,3 +1,5 @@
+import { randomInt } from 'node:crypto';
+import { clearFailures } from '../middleware/rateLimiter.js';
 import mongoose from 'mongoose';
 import { Course } from '../models/Course.js';
 import { Enrollment } from '../models/Enrollment.js';
@@ -206,6 +208,49 @@ export async function createOrActivatePortalAccount(req, res) {
     if (error?.code === 11000) return duplicateResponse(res);
     res.status(500).json({ message: 'Unable to create portal account' });
   }
+}
+
+const TEMP_LETTERS = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ';
+const TEMP_DIGITS = '23456789';
+
+// 10 characters, always at least one letter and one number, no look-alike characters (0/O, 1/l/I).
+export function generateTemporaryPassword() {
+  const pick = (chars) => chars[randomInt(chars.length)];
+  const chars = [pick(TEMP_LETTERS), pick(TEMP_DIGITS)];
+  while (chars.length < 10) chars.push(pick(TEMP_LETTERS + TEMP_DIGITS));
+  for (let i = chars.length - 1; i > 0; i -= 1) {
+    const j = randomInt(i + 1);
+    [chars[i], chars[j]] = [chars[j], chars[i]];
+  }
+  return chars.join('');
+}
+
+// POST /portal-accounts/:studentId/reset-password
+// Without a body, a temporary password is generated and returned ONCE for the admin to pass on.
+export async function resetPortalPassword(req, res) {
+  if (!isObjectId(req.params.studentId)) return res.status(400).json({ message: 'Invalid student id' });
+
+  const account = await StudentAccount.findOne({ student: req.params.studentId }).select('+password');
+  if (!account) return res.status(404).json({ message: 'Portal account not found' });
+  if (account.status !== 'Active') {
+    return res.status(409).json({ message: 'This account is disabled. Use Create / Activate Account to give it a new password.' });
+  }
+
+  const requested = typeof req.body?.newPassword === 'string' ? req.body.newPassword : '';
+  const generated = !requested;
+  const password = generated ? generateTemporaryPassword() : requested;
+  if (!generated && !isValidPasswordPolicy(password)) {
+    return res.status(400).json({ message: 'Password must be at least 8 characters and include a letter and a number' });
+  }
+
+  account.password = password;
+  account.failedLoginAttempts = 0;
+  account.lockedUntil = null;
+  await account.save({ validateBeforeSave: false });
+  await clearFailures(`student:${account.phoneNormalized}`);
+
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ generated, password: generated ? password : undefined, passwordChangedAt: account.passwordChangedAt });
 }
 
 export async function disablePortalAccount(req, res) {

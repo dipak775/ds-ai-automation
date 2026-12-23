@@ -14,9 +14,9 @@ export async function getMyInsights(req, res) {
   const attendance = Number(req.student.attendancePercentage || 0);
 
   const tips = [];
-  if (attendance < 80) tips.push('Tomar attendance 80%-er niche. Certificate-er jonno 80% lagbe, tai class niyomito koro.');
-  if (weakChapters.length) tips.push('Niche deya chapter gulo abar poro ar practice koro, tarpor exam dao.');
-  if (!latest.length) tips.push('Ekhono kono exam deo ni. Chapter porar por practice exam diye dekho.');
+  if (attendance < 80) tips.push('Your attendance is below 80%. You need 80% attendance for the certificate, so please attend classes regularly.');
+  if (weakChapters.length) tips.push('Revise the chapters below and practice again before your next exam.');
+  if (!latest.length) tips.push('You have not taken an exam yet. After finishing a chapter, try its practice exam.');
 
   res.json({
     attendancePercentage: attendance,

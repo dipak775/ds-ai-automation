@@ -30,17 +30,6 @@ export default function Dashboard({ profile, courses, loading, onNavigate }) {
         <p>Your learning access is controlled by Institute-approved enrollments.</p>
       </section>
 
-      <div className="dashboard-grid">
-        <InfoCard title="Active enrollments">
-          <strong className="metric">{loading ? '-' : activeCourses}</strong>
-          <p className="muted">Courses currently available to your portal account.</p>
-        </InfoCard>
-        <InfoCard title="Learning access">
-          <Badge tone={activeCourses > 0 ? 'success' : 'warning'}>{activeCourses > 0 ? 'Available' : 'No active course'}</Badge>
-          <p className="muted">Contact the Institute office if a purchased or approved course is missing.</p>
-        </InfoCard>
-      </div>
-
       {insights ? (
         <InfoCard title="My progress">
           <p className="muted">
@@ -64,6 +53,17 @@ export default function Dashboard({ profile, courses, loading, onNavigate }) {
           <button type="button" className="secondary-action" onClick={() => onNavigate('tutor')}>Ask AI Tutor</button>
         </InfoCard>
       ) : null}
+
+      <div className="dashboard-grid">
+        <InfoCard title="Active enrollments">
+          <strong className="metric">{loading ? '-' : activeCourses}</strong>
+          <p className="muted">Courses currently available to your portal account.</p>
+        </InfoCard>
+        <InfoCard title="Learning access">
+          <Badge tone={activeCourses > 0 ? 'success' : 'warning'}>{activeCourses > 0 ? 'Available' : 'No active course'}</Badge>
+          <p className="muted">Contact the Institute office if a purchased or approved course is missing.</p>
+        </InfoCard>
+      </div>
 
       {loading ? (
         <StateBlock title="Loading dashboard..." />

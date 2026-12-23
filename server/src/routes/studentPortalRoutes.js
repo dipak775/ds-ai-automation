@@ -2,7 +2,8 @@ import express from 'express';
 import {
   getStudentProfile,
   listMyCourses,
-  loginStudent
+  loginStudent,
+  changeStudentPassword
 } from '../controllers/studentPortalController.js';
 import {
   getAttemptQuestions,
@@ -38,6 +39,7 @@ const tutorBurstLimit = rateLimit({ name: 'tutor-burst', windowMs: 60 * 1000, ma
 const tutorDailyLimit = rateLimit({ name: 'tutor-day', windowMs: 24 * 60 * 60 * 1000, max: 60, keyFn: studentKey, message: 'You have reached today\'s question limit. Please try again tomorrow.' });
 
 router.post('/auth/login', loginStudent);
+router.post('/auth/change-password', studentAuth, rateLimit({ name: 'student-pwchange', windowMs: 60 * 60 * 1000, max: 20, keyFn: studentKey, message: 'Too many password change requests. Please try again later.' }), changeStudentPassword);
 router.get('/profile', studentAuth, getStudentProfile);
 router.get('/insights', studentAuth, getMyInsights);
 router.post('/tutor/courses/:courseId/ask', studentAuth, tutorBurstLimit, tutorDailyLimit, requireNotesAccess('courseId'), askTutor);
