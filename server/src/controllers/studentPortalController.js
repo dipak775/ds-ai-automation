@@ -112,6 +112,7 @@ export async function changeStudentPassword(req, res) {
   }
 
   account.password = newPassword; // hashed by the model; also moves passwordChangedAt forward
+  account.usingDefaultPassword = false;
   await account.save({ validateBeforeSave: false });
   await clearFailures(key);
 

@@ -209,7 +209,8 @@ await test('listing students backfills stable certificate IDs for old records', 
 const makeAccount = async (status, password) => {
   const student = (await newStudent({ status })).body;
   const create = await api.post('/api/v1/admin/portal-accounts').set(auth).send({ studentId: student._id, phone: student.phone, initialPassword: password });
-  assert.equal(create.status, 201, JSON.stringify(create.body));
+  // Creating a student already makes a login with the default password, so this replaces it (200).
+  assert.ok([200, 201].includes(create.status), JSON.stringify(create.body));
   return student;
 };
 const studentLogin = (phone, password) => api.post('/api/v1/student/auth/login').send({ phone, password });

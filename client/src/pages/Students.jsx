@@ -38,6 +38,7 @@ export default function Students() {
   const [form, setForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState(null);
   const [error, setError] = useState('');
+  const [loginInfo, setLoginInfo] = useState(null);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [paymentFilter, setPaymentFilter] = useState('');
@@ -88,10 +89,12 @@ export default function Students() {
       totalFee: Number(form.totalFee || 0),
       attendancePercentage: Number(form.attendancePercentage || 0)
     };
-    await api(editingId ? `/students/${editingId}` : '/students', {
+    setLoginInfo(null);
+    const saved = await api(editingId ? `/students/${editingId}` : '/students', {
       method: editingId ? 'PUT' : 'POST',
       body: JSON.stringify(payload)
     });
+    if (!editingId && saved?.portalLogin) setLoginInfo({ name: payload.name, ...saved.portalLogin });
     resetForm();
     await loadStudents();
   }
@@ -258,6 +261,24 @@ export default function Students() {
   return (
     <div className="space-y-5">
       {error && <div className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div>}
+      {loginInfo && (
+        <div className={`rounded-md border px-4 py-3 text-sm ${loginInfo.created ? 'border-emerald-300 bg-emerald-50 text-emerald-900' : 'border-amber-300 bg-amber-50 text-amber-900'}`}>
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="font-semibold">{loginInfo.name} was saved.</p>
+              {loginInfo.created ? (
+                <p className="mt-1">
+                  Student portal login: <strong>User ID {loginInfo.phone}</strong>, <strong>password <code className="rounded bg-white px-1.5 py-0.5 font-mono">{loginInfo.password}</code></strong>.
+                  Tell the student, and ask them to change it from Profile after logging in. They also need course access under Learning Content, Student Course Access.
+                </p>
+              ) : (
+                <p className="mt-1">{loginInfo.reason}</p>
+              )}
+            </div>
+            <button type="button" onClick={() => setLoginInfo(null)} className="text-xs font-semibold underline">Close</button>
+          </div>
+        </div>
+      )}
       <FormCard
         title={editingId ? 'Edit Student' : 'Add Student'}
         onSubmit={handleSubmit}

@@ -39,6 +39,7 @@ export function serializeAdminStudentAccount(account) {
     status: account.status,
     lastLoginAt: account.lastLoginAt || null,
     passwordChangedAt: account.passwordChangedAt || null,
+    usingDefaultPassword: Boolean(account.usingDefaultPassword),
     createdAt: account.createdAt,
     updatedAt: account.updatedAt
   };
@@ -56,7 +57,8 @@ export function serializeStudentProfile(student, account) {
     account: {
       id: idOf(account?._id),
       status: account?.status || '',
-      lastLoginAt: account?.lastLoginAt || null
+      lastLoginAt: account?.lastLoginAt || null,
+      usingDefaultPassword: Boolean(account?.usingDefaultPassword)
     }
   };
 }

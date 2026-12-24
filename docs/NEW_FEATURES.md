@@ -43,3 +43,16 @@ that powers the tutor's note search. Reminder history is deleted after 1 year, t
 
 ## Tests
 `npm test` in `server/` now also runs `test:features` (28 checks). Run `npm run test:features` alone while developing.
+
+## 5. Student logins (default password)
+- Saving a new student also creates the student's portal login: **user ID = phone number**, **password = first 4 letters of the name
+  (first letter capital) + `@` + last 3 digits of the phone**, for example Rahul Saha, 9876543210 gives `Rahu@210`.
+  Names with fewer than 4 English letters (or none) are filled up with `dsci`.
+- The admin sees the login (user ID and password) in a green box right after saving the student. If a login cannot be made
+  (invalid phone, phone already used) the student is still saved and the box says why.
+- Students see a banner on the dashboard until they change the default password in Profile. Admin sees the same note in
+  Learning Content > Student Course Access.
+- Older students without a login: Student Course Access > "Create with default password instead".
+  Forgotten password: "Reset Password" (random) or "Reset to default password". Both show the password once.
+- A student still on the starting password can be given a chosen password by the admin; once the student changes it, it is protected.
+- The student still needs **course access** (Student Course Access) before they can see notes or exams.

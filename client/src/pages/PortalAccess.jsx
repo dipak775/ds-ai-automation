@@ -139,17 +139,17 @@ export default function PortalAccess() {
   }
 
   // Makes a new temporary password. It is shown once here and is never stored in readable form.
-  async function handleResetPassword() {
+  async function handleResetPassword(useDefault = false) {
     if (!selectedStudentId) return;
-    if (!resetConfirm) {
-      setResetConfirm(true);
+    if (resetConfirm !== (useDefault ? 'default' : 'random')) {
+      setResetConfirm(useDefault ? 'default' : 'random');
       return;
     }
     setSubmitting('reset');
     setMessage({ type: '', text: '' });
     setCopied(false);
     try {
-      const result = await resetPortalPassword(selectedStudentId);
+      const result = await resetPortalPassword(selectedStudentId, { useDefault });
       setTempPassword(result.password || '');
       setMessage({ type: 'success', text: 'Password reset. The student is signed out everywhere. Give them the new password below.' });
     } catch (err) {
@@ -157,6 +157,24 @@ export default function PortalAccess() {
     } finally {
       setSubmitting('');
       setResetConfirm(false);
+    }
+  }
+
+  // New login without typing a password: the default one (first 4 letters of the name + @ + last 3 digits of the phone).
+  async function handleCreateWithDefault() {
+    if (!selectedStudentId) return;
+    setSubmitting('account');
+    setMessage({ type: '', text: '' });
+    setCopied(false);
+    try {
+      const result = await createOrActivatePortalAccount({ studentId: selectedStudentId, phone: accountForm.phone, useDefault: true });
+      await loadSummary(); // reloading clears the password box, so show the password after it
+      setTempPassword(result.password || '');
+      setMessage({ type: 'success', text: 'Login created with the default password. Tell the student the password below.' });
+    } catch (err) {
+      setMessage({ type: 'error', text: err.message });
+    } finally {
+      setSubmitting('');
     }
   }
 
@@ -309,7 +327,7 @@ export default function PortalAccess() {
               <div className="space-y-3">
                 {tempPassword && (
                   <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm">
-                    <p className="font-semibold text-ink">New temporary password (shown only once)</p>
+                    <p className="font-semibold text-ink">Password for this student (shown only once)</p>
                     <p className="mt-2 flex flex-wrap items-center gap-3">
                       <code className="rounded bg-white px-3 py-1.5 font-mono text-base font-bold tracking-wider text-ink">{tempPassword}</code>
                       <button type="button" onClick={copyTempPassword} className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
@@ -319,14 +337,23 @@ export default function PortalAccess() {
                     <p className="mt-2 text-xs text-slate-600">Tell the student this password. They can change it from Profile after logging in. Once you leave this page it cannot be shown again.</p>
                   </div>
                 )}
-                {resetConfirm && <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">This signs the student out everywhere. Click Reset Password again to confirm.</p>}
+                {account?.usingDefaultPassword && !tempPassword && <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">This student has not changed the default password yet.</p>}
+                {resetConfirm && <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">This signs the student out everywhere. Click the same button again to confirm.</p>}
                 <button
                   type="button"
                   disabled={submitting === 'reset'}
-                  onClick={handleResetPassword}
+                  onClick={() => handleResetPassword(false)}
                   className="mr-3 rounded-md bg-teal-50 px-4 py-2 text-sm font-semibold text-teal-800 hover:bg-teal-100 disabled:opacity-60"
                 >
-                  {submitting === 'reset' ? 'Resetting...' : 'Reset Password'}
+                  {submitting === 'reset' && resetConfirm !== 'default' ? 'Resetting...' : 'Reset Password'}
+                </button>
+                <button
+                  type="button"
+                  disabled={submitting === 'reset'}
+                  onClick={() => handleResetPassword(true)}
+                  className="mr-3 rounded-md bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-200 disabled:opacity-60"
+                >
+                  Reset to default password
                 </button>
                 {disableConfirm && <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">Click Disable again to confirm.</p>}
                 <button
@@ -340,6 +367,7 @@ export default function PortalAccess() {
               </div>
             ) : (
               <AccountForm
+                onUseDefault={handleCreateWithDefault}
                 account={account}
                 form={accountForm}
                 setForm={setAccountForm}
@@ -462,7 +490,7 @@ export default function PortalAccess() {
   );
 }
 
-function AccountForm({ account, form, setForm, showPassword, setShowPassword, submitting, onSubmit }) {
+function AccountForm({ account, form, setForm, showPassword, setShowPassword, submitting, onSubmit, onUseDefault }) {
   return (
     <form className="grid gap-3" onSubmit={onSubmit}>
       <Field label="Portal phone" required>
@@ -490,6 +518,11 @@ function AccountForm({ account, form, setForm, showPassword, setShowPassword, su
       <button type="submit" disabled={submitting} className="rounded-md bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-60">
         {submitting ? 'Saving...' : account ? 'Reactivate / Reset Password' : 'Create Portal Account'}
       </button>
+      {!account && (
+        <button type="button" disabled={submitting} onClick={onUseDefault} className="rounded-md border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60">
+          Create with default password instead
+        </button>
+      )}
     </form>
   );
 }

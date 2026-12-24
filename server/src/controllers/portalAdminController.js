@@ -6,6 +6,7 @@ import { Enrollment } from '../models/Enrollment.js';
 import { Student } from '../models/Student.js';
 import { StudentAccount } from '../models/StudentAccount.js';
 import { escapeRegex } from '../utils/safeRegex.js';
+import { buildDefaultPassword } from '../utils/defaultPassword.js';
 import {
   isValidPasswordPolicy,
   normalizePhone,
@@ -163,17 +164,19 @@ export async function listEnrollments(req, res) {
 export async function createOrActivatePortalAccount(req, res) {
   try {
     const { studentId, phone, initialPassword } = req.body || {};
+    const useDefault = req.body?.useDefault === true;
 
     if (!isObjectId(studentId)) return res.status(400).json({ message: 'Valid studentId is required' });
 
     const phoneNormalized = normalizePhone(phone);
     if (!phoneNormalized) return res.status(400).json({ message: 'Valid phone number is required' });
-    if (!isValidPasswordPolicy(initialPassword)) {
+    if (!useDefault && !isValidPasswordPolicy(initialPassword)) {
       return res.status(400).json({ message: 'Password must be at least 8 characters and include a letter and a number' });
     }
 
     const student = await Student.findById(studentId);
     if (!student) return res.status(404).json({ message: 'Student not found' });
+    const password = useDefault ? buildDefaultPassword(student.name, phoneNormalized) : initialPassword;
 
     const accountForPhone = await StudentAccount.findOne({ phoneNormalized });
     if (accountForPhone && String(accountForPhone.student) !== String(student._id)) {
@@ -186,12 +189,15 @@ export async function createOrActivatePortalAccount(req, res) {
       account = await StudentAccount.create({
         student: student._id,
         phoneNormalized,
-        password: initialPassword,
-        status: 'Active'
+        password,
+        status: 'Active',
+        usingDefaultPassword: useDefault
       });
-    } else if (account.status === 'Disabled') {
+    } else if (account.status === 'Disabled' || account.usingDefaultPassword) {
+      // Disabled accounts are reactivated, and a login still on its starting password can be given a chosen one.
       account.phoneNormalized = phoneNormalized;
-      account.password = initialPassword;
+      account.password = password;
+      account.usingDefaultPassword = useDefault;
       account.status = 'Active';
       account.failedLoginAttempts = 0;
       account.lockedUntil = null;
@@ -202,7 +208,9 @@ export async function createOrActivatePortalAccount(req, res) {
 
     const populated = await StudentAccount.findById(account._id).populate('student', 'name phone email course feeStatus');
     res.status(account.createdAt?.getTime?.() === account.updatedAt?.getTime?.() ? 201 : 200).json({
-      account: serializeAdminStudentAccount(populated)
+      account: serializeAdminStudentAccount(populated),
+      // Only for the default password, so the admin can tell the student. Admin-only response.
+      password: useDefault ? password : undefined
     });
   } catch (error) {
     if (error?.code === 11000) return duplicateResponse(res);
@@ -236,21 +244,29 @@ export async function resetPortalPassword(req, res) {
     return res.status(409).json({ message: 'This account is disabled. Use Create / Activate Account to give it a new password.' });
   }
 
+  const useDefault = req.body?.useDefault === true;
   const requested = typeof req.body?.newPassword === 'string' ? req.body.newPassword : '';
-  const generated = !requested;
-  const password = generated ? generateTemporaryPassword() : requested;
-  if (!generated && !isValidPasswordPolicy(password)) {
+  const generated = !requested && !useDefault;
+  let password;
+  if (useDefault) {
+    const student = await Student.findById(account.student).select('name');
+    password = buildDefaultPassword(student?.name, account.phoneNormalized);
+  } else {
+    password = generated ? generateTemporaryPassword() : requested;
+  }
+  if (!generated && !useDefault && !isValidPasswordPolicy(password)) {
     return res.status(400).json({ message: 'Password must be at least 8 characters and include a letter and a number' });
   }
 
   account.password = password;
+  account.usingDefaultPassword = useDefault;
   account.failedLoginAttempts = 0;
   account.lockedUntil = null;
   await account.save({ validateBeforeSave: false });
   await clearFailures(`student:${account.phoneNormalized}`);
 
   res.setHeader('Cache-Control', 'no-store');
-  res.json({ generated, password: generated ? password : undefined, passwordChangedAt: account.passwordChangedAt });
+  res.json({ generated, isDefault: useDefault, password: generated || useDefault ? password : undefined, passwordChangedAt: account.passwordChangedAt });
 }
 
 export async function disablePortalAccount(req, res) {

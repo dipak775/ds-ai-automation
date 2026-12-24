@@ -20,7 +20,9 @@ const studentAccountSchema = new mongoose.Schema(
     passwordChangedAt: { type: Date },
     // Goes up every time the password changes. Tokens carry the number they were issued with,
     // so a password change or reset signs out every older token.
-    tokenVersion: { type: Number, default: 0, min: 0 }
+    tokenVersion: { type: Number, default: 0, min: 0 },
+    // True while the student still has the starting password the institute gave them.
+    usingDefaultPassword: { type: Boolean, default: false }
   },
   {
     timestamps: true,

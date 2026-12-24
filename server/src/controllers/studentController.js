@@ -10,6 +10,7 @@ import { getCertificateEligibility, getFeeStatus } from '../utils/certificate.js
 import { CERTIFICATE_ID_PATTERN, LEGACY_CERTIFICATE_ID_PATTERN, generateCertificateId, maskName } from '../utils/certificateId.js';
 import { httpError, pick } from '../utils/pick.js';
 import { cleanText, isEmail, validatePhotoUrl } from '../utils/validators.js';
+import { createDefaultPortalAccount } from '../services/portalAccountService.js';
 
 const STUDENT_FIELDS = [
   'name', 'guardianName', 'phone', 'whatsapp', 'email', 'photoUrl', 'address', 'courseId', 'course',
@@ -109,7 +110,9 @@ export async function listStudents(req, res) {
 export async function createStudent(req, res) {
   const payload = normalizeStudentPayload(req.body);
   const student = await Student.create(payload);
-  res.status(201).json(student);
+  // New students get a login right away (phone number + default password), so nothing is forgotten.
+  const portalLogin = await createDefaultPortalAccount(student);
+  res.status(201).json({ ...student.toJSON(), portalLogin });
 }
 
 export async function updateStudent(req, res) {

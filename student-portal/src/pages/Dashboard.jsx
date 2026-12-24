@@ -24,6 +24,12 @@ export default function Dashboard({ profile, courses, loading, onNavigate }) {
 
   return (
     <div className="page-stack">
+      {profile?.account?.usingDefaultPassword ? (
+        <div className="form-notice" role="status">
+          You are still using the default password the Institute gave you. Please{' '}
+          <button type="button" className="link-button" onClick={() => onNavigate('profile')}>change your password</button> to keep your account safe.
+        </div>
+      ) : null}
       <section className="page-heading">
         <p className="eyebrow">Dashboard</p>
         <h2>Welcome, {profile?.student?.name || 'Student'}</h2>

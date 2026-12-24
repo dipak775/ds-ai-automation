@@ -22,10 +22,10 @@ export function disablePortalAccount(studentId) {
   });
 }
 
-export function resetPortalPassword(studentId) {
+export function resetPortalPassword(studentId, { useDefault = false } = {}) {
   return api(`/v1/admin/portal-accounts/${studentId}/reset-password`, {
     method: 'POST',
-    body: JSON.stringify({})
+    body: JSON.stringify(useDefault ? { useDefault: true } : {})
   });
 }
 

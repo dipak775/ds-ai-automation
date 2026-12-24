@@ -613,6 +613,81 @@ await test('temporary passwords are strong, random and always valid', () => {
   assert.equal(seen.size, 200);
 });
 
+// ======================= DEFAULT STUDENT PASSWORD =======================
+const { buildDefaultPassword } = await import('../utils/defaultPassword.js');
+const { createDefaultPortalAccount } = await import('../services/portalAccountService.js');
+const { isValidPasswordPolicy } = await import('../utils/studentPortalSerializers.js');
+
+await test('default password = first 4 letters of the name + @ + last 3 digits of the phone', () => {
+  assert.equal(buildDefaultPassword('Rahul Saha', '9876543210'), 'Rahu@210');
+  assert.equal(buildDefaultPassword('priya das', '+91 98765 43007'), 'Priy@007');
+  assert.equal(buildDefaultPassword('  SAMIR BARMAN ', '919876543999'), 'Sami@999');
+  assert.equal(buildDefaultPassword('Samir', '09876543999'), ''); // same phone formats as login: 10 digits or +91
+  assert.equal(buildDefaultPassword('Dr. Sen', '9000000123'), 'Drse@123');
+  assert.equal(buildDefaultPassword('Om', '9000000123'), 'Omds@123'); // short name is filled up
+  assert.equal(buildDefaultPassword('রাহুল সাহা', '9000000456'), 'Dsci@456'); // no English letters
+  assert.equal(buildDefaultPassword('José Álvarez', '9000000789'), 'Jose@789'); // accents removed
+  assert.equal(buildDefaultPassword('Rahul', '12345'), ''); // no valid phone, no password
+  for (const [name, phone] of [['Rahul', '9876543210'], ['Om', '9000000000'], ['', '9000000000'], ['রাহুল', '9111111111']]) {
+    assert.equal(isValidPasswordPolicy(buildDefaultPassword(name, phone)), true, `${name} / ${phone}`);
+  }
+});
+
+await test('creating a student also creates the login (phone + default password), which the student can use and change', async () => {
+  const created = await api.post('/api/students').set(auth).send({
+    name: 'Rahul Saha', phone: '98111 12210', course: 'Python', admissionDate: '2026-12-01', totalFee: 5000, status: 'Active', examStatus: 'Pending'
+  });
+  assert.equal(created.status, 201, JSON.stringify(created.body));
+  assert.deepEqual(created.body.portalLogin, { created: true, phone: '9811112210', password: 'Rahu@210' });
+
+  const loginRes = await studentLogin2('9811112210', 'Rahu@210');
+  assert.equal(loginRes.status, 200);
+  const h = { Authorization: `Bearer ${loginRes.body.token}` };
+  assert.equal((await api.get('/api/v1/student/profile').set(h)).body.account.usingDefaultPassword, true);
+
+  const changed = await changePassword(h, { currentPassword: 'Rahu@210', newPassword: 'MyOwn2027pw' });
+  assert.equal(changed.status, 200);
+  const h2 = { Authorization: `Bearer ${changed.body.token}` };
+  assert.equal((await api.get('/api/v1/student/profile').set(h2)).body.account.usingDefaultPassword, false);
+  assert.equal((await studentLogin2('9811112210', 'Rahu@210')).status, 401);
+});
+
+await test('a login problem never blocks saving the student, and the admin is told why', async () => {
+  const same = await api.post('/api/students').set(auth).send({ name: 'Sibling One', phone: '9811112210', course: 'Python', admissionDate: '2026-12-01', totalFee: 1000, status: 'Active', examStatus: 'Pending' });
+  assert.equal(same.status, 201);
+  assert.equal(same.body.portalLogin.created, false);
+  assert.match(same.body.portalLogin.reason, /already exists/);
+  assert.equal(await Student.countDocuments({ name: 'Sibling One' }), 1);
+  assert.equal((await createDefaultPortalAccount({ _id: new mongoose.Types.ObjectId(), name: 'X', phone: '123' })).created, false);
+});
+
+await test('admin can create a login with the default password for an older student, and reset back to it', async () => {
+  const older = await makeStudent({ name: 'Older Student', phone: '9811113333' });
+  const url = '/api/v1/admin/portal-accounts';
+  const made = await api.post(url).set(auth).send({ studentId: String(older._id), phone: '9811113333', useDefault: true });
+  assert.equal(made.status, 201, JSON.stringify(made.body));
+  assert.equal(made.body.password, 'Olde@333');
+  assert.equal(made.body.account.usingDefaultPassword, true);
+  assert.equal((await studentLogin2('9811113333', 'Olde@333')).status, 200);
+
+  // a typed password still must follow the normal rule, and clears the "default" flag
+  const reset = await api.post(`${url}/${older._id}/reset-password`).set(auth).send({ newPassword: 'Chosen98765' });
+  assert.equal(reset.status, 200);
+  assert.equal((await StudentAccount.findOne({ student: older._id })).usingDefaultPassword, false);
+
+  const back = await api.post(`${url}/${older._id}/reset-password`).set(auth).send({ useDefault: true });
+  assert.equal(back.status, 200);
+  assert.equal(back.body.isDefault, true);
+  assert.equal(back.body.password, 'Olde@333');
+  assert.equal((await studentLogin2('9811113333', 'Olde@333')).status, 200);
+  assert.equal((await studentLogin2('9811113333', 'Chosen98765')).status, 401);
+
+  const listing = await api.get(url).set(auth);
+  const row = JSON.stringify(listing.body);
+  assert.equal(row.includes('Olde@333'), false, 'the password must not appear in listings');
+  assert.match(row, /"usingDefaultPassword":true/);
+});
+
 console.log(`New feature tests passed: ${n}`);
 await mongoose.disconnect();
 await memoryServer?.stop();
