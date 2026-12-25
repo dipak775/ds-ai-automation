@@ -41,12 +41,11 @@ const studentAccountSchema = new mongoose.Schema(
   }
 );
 
-studentAccountSchema.pre('save', async function hashPassword(next) {
-  if (!this.isModified('password')) return next();
+studentAccountSchema.pre('save', async function hashPassword() {
+  if (!this.isModified('password')) return;
   this.password = await bcrypt.hash(this.password, 10);
   this.passwordChangedAt = new Date();
   if (!this.isNew) this.tokenVersion = (this.tokenVersion || 0) + 1;
-  next();
 });
 
 studentAccountSchema.methods.matchPassword = function matchPassword(password) {

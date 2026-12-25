@@ -931,7 +931,7 @@ export async function updateLearningSubject(req, res) {
     if (!Object.keys(payload).length) return res.status(400).json({ message: 'Update payload is required' });
 
     const subject = await LearningSubject.findByIdAndUpdate(req.params.subjectId, { $set: payload }, {
-      new: true,
+      returnDocument: 'after',
       runValidators: true,
       context: 'query'
     });
@@ -950,7 +950,7 @@ export async function archiveLearningSubject(req, res) {
     if (!isObjectId(req.params.subjectId)) return res.status(400).json({ message: 'Invalid subject id' });
 
     const subject = await LearningSubject.findByIdAndUpdate(req.params.subjectId, { $set: { active: false } }, {
-      new: true,
+      returnDocument: 'after',
       runValidators: true,
       context: 'query'
     });
@@ -1054,7 +1054,7 @@ export async function updateLearningChapter(req, res) {
     }
 
     const chapter = await LearningChapter.findByIdAndUpdate(existing._id, { $set: payload }, {
-      new: true,
+      returnDocument: 'after',
       runValidators: true,
       context: 'query'
     }).populate('subject', 'title slug active');
@@ -1072,7 +1072,7 @@ export async function archiveLearningChapter(req, res) {
     if (!isObjectId(req.params.chapterId)) return res.status(400).json({ message: 'Invalid chapter id' });
 
     const chapter = await LearningChapter.findByIdAndUpdate(req.params.chapterId, { $set: { active: false } }, {
-      new: true,
+      returnDocument: 'after',
       runValidators: true,
       context: 'query'
     }).populate('subject', 'title slug active');
@@ -1191,7 +1191,7 @@ export async function updateSharedNote(req, res) {
     const adminId = getAdminId(req);
     const update = { ...payload, ...(adminId ? { updatedBy: adminId } : {}) };
     const note = await SharedNote.findByIdAndUpdate(existing._id, { $set: update }, {
-      new: true,
+      returnDocument: 'after',
       runValidators: true,
       context: 'query'
     })
@@ -1218,7 +1218,7 @@ export async function archiveSharedNote(req, res) {
         ...(adminId ? { updatedBy: adminId } : {})
       }
     }, {
-      new: true,
+      returnDocument: 'after',
       runValidators: true,
       context: 'query'
     })
@@ -1361,7 +1361,7 @@ export async function updateSharedQuestion(req, res) {
     const adminId = getAdminId(req);
     const update = { ...payload, ...(adminId ? { updatedBy: adminId } : {}) };
     const question = await SharedQuestion.findByIdAndUpdate(existing._id, { $set: update }, {
-      new: true,
+      returnDocument: 'after',
       runValidators: true,
       context: 'query'
     })
@@ -1389,7 +1389,7 @@ export async function archiveSharedQuestion(req, res) {
         ...(adminId ? { updatedBy: adminId } : {})
       }
     }, {
-      new: true,
+      returnDocument: 'after',
       runValidators: true,
       context: 'query'
     })
@@ -1547,7 +1547,7 @@ export async function updateCourseCurriculumForAdmin(req, res) {
 
     const curriculum = await populateCourseCurriculum(
       CourseCurriculum.findByIdAndUpdate(existing._id, { $set: payload }, {
-        new: true,
+        returnDocument: 'after',
         runValidators: true,
         context: 'query'
       })
@@ -1567,7 +1567,7 @@ export async function archiveCourseCurriculumForAdmin(req, res) {
 
     const curriculum = await populateCourseCurriculum(
       CourseCurriculum.findByIdAndUpdate(req.params.curriculumId, { $set: { active: false } }, {
-        new: true,
+        returnDocument: 'after',
         runValidators: true,
         context: 'query'
       })

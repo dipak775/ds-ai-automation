@@ -251,7 +251,7 @@ export const listNoteAssignments = (req, res) => listAssignments(NoteAssignment,
 
 async function changeAssignment(Model, req, res, remove = false) {
   if (!objectId(req.params.assignmentId)) return res.status(400).json({ message: 'Invalid assignment id' });
-  const assignment = await Model.findByIdAndUpdate(req.params.assignmentId, { $set: { active: remove ? false : req.body.active === true } }, { new: true });
+  const assignment = await Model.findByIdAndUpdate(req.params.assignmentId, { $set: { active: remove ? false : req.body.active === true } }, { returnDocument: 'after' });
   if (!assignment) return res.status(404).json({ message: 'Assignment not found' });
   res.json({ assignment, message: remove ? 'Assignment removed; central content retained' : 'Assignment status updated' });
 }
@@ -302,7 +302,7 @@ export async function updateCentralNote(req, res) {
   if (!objectId(req.params.noteId)) return res.status(400).json({ message: 'Invalid note id' });
   const checked = notePayload(req.body || {});
   if (checked.error) return res.status(400).json({ message: checked.error });
-  const note = await SharedNote.findByIdAndUpdate(req.params.noteId, { $set: { ...checked.payload, updatedBy: req.user._id } }, { new: true, runValidators: true });
+  const note = await SharedNote.findByIdAndUpdate(req.params.noteId, { $set: { ...checked.payload, updatedBy: req.user._id } }, { returnDocument: 'after', runValidators: true });
   if (!note) return res.status(404).json({ message: 'Note not found' });
   res.json({ note });
 }

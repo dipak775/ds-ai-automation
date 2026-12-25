@@ -32,7 +32,7 @@ export async function createLead(req, res) {
 export async function updateLead(req, res) {
   assertId(req.params.id);
   const lead = await Lead.findByIdAndUpdate(req.params.id, cleanLeadPayload(req.body), {
-    new: true,
+    returnDocument: 'after',
     runValidators: true
   });
 

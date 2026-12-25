@@ -123,7 +123,7 @@ export async function updateStudent(req, res) {
 
   const payload = normalizeStudentPayload(req.body, existingStudent);
   const student = await Student.findByIdAndUpdate(req.params.id, payload, {
-    new: true,
+    returnDocument: 'after',
     runValidators: true
   });
 

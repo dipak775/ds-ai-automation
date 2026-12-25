@@ -299,7 +299,7 @@ export async function submitExam(req, res) {
   const finalized = await ExamAttempt.findOneAndUpdate(
     { _id: attempt._id, student: req.student._id, status: 'InProgress', expiresAt: { $gte: now } },
     { $set: { status: 'Submitted', submittedAt: now, score, totalMarks } },
-    { new: true }
+    { returnDocument: 'after' }
   );
 
   if (!finalized) return res.status(409).json({ message: 'Exam attempt could not be finalized' });
