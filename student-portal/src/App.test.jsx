@@ -11,7 +11,7 @@ const goodProfile = {
 };
 
 // A tiny fake server: one handler per "METHOD /path". Anything not listed answers 404.
-function fakeServer(overrides = {}) {
+function fakeServer(overrides = {}, latencyMs = 0) {
   const calls = [];
   const routes = {
     'POST /auth/login': () => ({ token: 'token-1', student: { id: 's1', name: 'Rahul Saha' } }),
@@ -25,6 +25,7 @@ function fakeServer(overrides = {}) {
     const key = `${options.method || 'GET'} ${path}`;
     const body = options.body ? JSON.parse(options.body) : {};
     calls.push({ key, body });
+    if (latencyMs) await new Promise((resolve) => setTimeout(resolve, latencyMs));
     const handler = routes[key];
     if (!handler) return json(404, { message: 'Not found' });
     const result = await handler(body);
@@ -121,6 +122,33 @@ describe('student portal, end to end with a fake server', () => {
     expect(await screen.findByText(/Password changed/)).toBeTruthy();
     expect(calls.find((c) => c.key === 'POST /auth/change-password').body).toEqual({ currentPassword: 'Student123', newPassword: 'Brand9New77' });
     expect(JSON.parse(sessionStorage.getItem('ds_student_portal_session')).token).toBe('token-2');
+  });
+
+  it('changing the password still confirms with a slow server, while the page refreshes behind the form', async () => {
+    const calls = fakeServer({ 'POST /auth/change-password': () => ({ message: 'Password changed. Other devices have been signed out.', token: 'token-2' }) }, 40);
+    render(<App />);
+    signIn();
+    await screen.findByText('Welcome, Rahul Saha', {}, { timeout: 3000 });
+    window.location.hash = '#/profile';
+    await screen.findByText('Student Profile', {}, { timeout: 3000 });
+
+    const fields = document.querySelectorAll('.login-form input');
+    fireEvent.change(fields[0], { target: { value: 'Student123' } });
+    fireEvent.change(fields[1], { target: { value: 'Brand9New77' } });
+    fireEvent.change(fields[2], { target: { value: 'Brand9New77' } });
+    fireEvent.click(document.querySelector('.login-form button[type=submit]'));
+
+    expect(await screen.findByText(/Password changed/, {}, { timeout: 3000 })).toBeTruthy();
+    // Wait until the page has finished refreshing behind the form, THEN check again: the message must not be a
+    // flash that disappears (a real browser polls slowly and would miss it).
+    await waitFor(() => expect(calls.filter((c) => c.key === 'GET /courses').length).toBe(2), { timeout: 3000 });
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(screen.queryByText(/Password changed/)).toBeTruthy();
+    expect(document.querySelector('.login-form button[type=submit]').textContent).toBe('Change password');
+    expect(calls.filter((c) => c.key === 'GET /profile').length).toBe(2);
+    expect(JSON.parse(sessionStorage.getItem('ds_student_portal_session')).token).toBe('token-2');
+    // the message is shown once and is not left behind for the next visit
+    expect(sessionStorage.getItem('ds_student_portal_flash')).toBeNull();
   });
 
   it('the password form checks the new password before calling the server', async () => {
