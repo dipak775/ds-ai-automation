@@ -8,7 +8,7 @@ export default function Profile({ profile, loading }) {
   const student = profile?.student || {};
   const account = profile?.account || {};
   // Shown once after a password change (the portal reloads its data with the new login).
-  const [success] = useState(() => takeFlash());
+  const [success, setSuccess] = useState(() => takeFlash());
 
   if (loading) return <StateBlock title="Loading profile..." />;
 
@@ -31,13 +31,18 @@ export default function Profile({ profile, loading }) {
         </dl>
       </InfoCard>
       <InfoCard title="Change password">
-        <PasswordForm />
+        <PasswordForm
+          onChanged={(message) => {
+            takeFlash(); // already shown here, so it must not appear again on the next visit
+            setSuccess(message);
+          }}
+        />
       </InfoCard>
     </div>
   );
 }
 
-function PasswordForm() {
+function PasswordForm({ onChanged }) {
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -56,10 +61,14 @@ function PasswordForm() {
 
     setSubmitting(true);
     try {
-      await changePassword({ currentPassword: current, newPassword: next });
-      // The portal reloads with the new login, which also shows the success message.
+      const result = await changePassword({ currentPassword: current, newPassword: next });
+      setCurrent('');
+      setNext('');
+      setConfirm('');
+      onChanged?.(result?.message || 'Password changed.');
     } catch (err) {
       setError(err.message);
+    } finally {
       setSubmitting(false);
     }
   }
