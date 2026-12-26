@@ -9,12 +9,7 @@ async function request(path, options = {}) {
     ...options,
   });
 
-  let payload = null;
-  try {
-    payload = await response.json();
-  } catch {
-    payload = null;
-  }
+  const payload = await response.json().catch(() => null);
 
   if (!response.ok) {
     const message = payload?.message || 'Request failed. Please try again.';
