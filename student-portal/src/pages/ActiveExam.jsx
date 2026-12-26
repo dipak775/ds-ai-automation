@@ -15,6 +15,8 @@ export default function ActiveExam({ attempt, context, restoredAnswers = {}, onS
   // How far this device's clock is from the server's, measured when the exam screen opened.
   const [clockOffsetMs] = useState(() => (attempt.serverTime ? Date.parse(attempt.serverTime) - Date.now() : 0) || 0);
   const timeIsUp = useRef(false);
+  const retryTimer = useRef(null);
+  const finalizeRef = useRef(null);
 
   const answeredCount = Object.keys(answers).length;
   const unansweredCount = Math.max(questions.length - answeredCount, 0);
@@ -67,19 +69,21 @@ export default function ActiveExam({ attempt, context, restoredAnswers = {}, onS
         setError('This attempt is already finalized.');
       } else {
         setError(err.message);
+        // Time is up and the submit failed (for example the network dropped): try again in 5 seconds.
+        // The timer is started here, not from a state change, so a failure that looks identical to the
+        // previous one can never stop the retries.
+        if (timeIsUp.current) {
+          window.clearTimeout(retryTimer.current);
+          retryTimer.current = window.setTimeout(() => finalizeRef.current?.(), 5000);
+        }
       }
     } finally {
       setSubmitting(false);
     }
   }, [answers, attempt.attemptId, onExpired, onSubmitted, submitting]);
 
-  // When time is up the answers are submitted automatically. If that fails (for example the network
-  // dropped), try again every 5 seconds instead of hammering the server, until it works or the server says no.
-  useEffect(() => {
-    if (!timeIsUp.current || !error || submitting) return undefined;
-    const retry = window.setTimeout(() => finalize(), 5000);
-    return () => window.clearTimeout(retry);
-  }, [error, submitting, finalize]);
+  finalizeRef.current = finalize;
+  useEffect(() => () => window.clearTimeout(retryTimer.current), []);
 
   const handleTimeUp = useCallback(() => {
     timeIsUp.current = true;
@@ -110,7 +114,7 @@ export default function ActiveExam({ attempt, context, restoredAnswers = {}, onS
         </div>
         <h3>{currentQuestion.questionText}</h3>
         <div className="option-list" role="radiogroup" aria-label={`Question ${currentIndex + 1} options`}>
-          {currentQuestion.options.map((option, optionIndex) => (
+          {(Array.isArray(currentQuestion.options) ? currentQuestion.options : []).map((option, optionIndex) => (
             <label key={`${currentQuestion.questionId}-${optionIndex}`} className="option-item">
               <input
                 type="radio"
@@ -162,7 +166,7 @@ function validateRestoredAnswers(savedAnswers, questions) {
   Object.entries(savedAnswers || {}).forEach(([questionId, selectedOption]) => {
     const question = questionMap.get(questionId);
     const optionIndex = Number(selectedOption);
-    if (question && Number.isInteger(optionIndex) && optionIndex >= 0 && optionIndex < question.options.length) {
+    if (question && Array.isArray(question.options) && Number.isInteger(optionIndex) && optionIndex >= 0 && optionIndex < question.options.length) {
       valid[questionId] = optionIndex;
     }
   });
