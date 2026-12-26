@@ -6,10 +6,11 @@ checked out or redeployed. Format: what changed for people using the system, the
 ## v1.4.0 - Hardening (security, tests, safety nets)
 - **Security:** database driver (mongoose 9) and vite (6.4.6) upgraded; `npm audit` shows 0 known vulnerabilities in all four apps.
 - **Fixed:** exam auto-submit stopped retrying after two failed attempts (now retries every 5 seconds until it works).
+- **Fixed:** after changing the password the success message flashed and vanished (the page was rebuilt behind it); it now stays.
 - **Fixed:** the change-password form could stay on "Saving..." when the server answered very quickly.
 - **Safer screens:** a crash in any screen now shows a readable message with a Reload button instead of a blank page.
 - **Safer dashboard:** the student dashboard opens even if the server sends incomplete or wrong-typed data.
-- **Tests:** 27 student-portal tests (login, dashboard, password change, exam screen, timer, wrong phone clock), server suites unchanged and passing.
+- **Tests:** 28 student-portal tests (login, dashboard, password change, exam screen, timer, wrong phone clock), server suites unchanged and passing.
 - **Tooling:** CI runs lint, server tests, builds and portal tests on every push; `.gitattributes` ends the "every file modified" line-ending noise on Windows.
 
 ## v1.3.0 - Student logins
