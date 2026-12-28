@@ -1,0 +1,14 @@
+# One line-ending style for everybody, so Windows and Linux never show every file as "modified".
+* text=auto eol=lf
+
+# Files that must never be touched by line-ending conversion
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.pdf binary
+*.zip binary
+*.woff binary
+*.woff2 binary

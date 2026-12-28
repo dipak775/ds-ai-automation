@@ -4,15 +4,16 @@ import Badge from '../components/Badge.jsx';
 import InfoCard from '../components/InfoCard.jsx';
 import StateBlock from '../components/StateBlock.jsx';
 
-export default function Dashboard({ profile, courses, loading, onNavigate }) {
-  const activeCourses = courses.length;
+export default function Dashboard({ profile, courses = [], loading, onNavigate }) {
+  const activeCourses = Array.isArray(courses) ? courses.length : 0;
   const [insights, setInsights] = useState(null);
 
   useEffect(() => {
     let active = true;
     getMyInsights()
       .then((data) => {
-        if (active) setInsights(data);
+        // Only trust a well-formed answer; anything else just hides the progress card.
+        if (active) setInsights(data && typeof data === 'object' ? data : null);
       })
       .catch(() => {
         // The dashboard still works without insights.
@@ -21,6 +22,9 @@ export default function Dashboard({ profile, courses, loading, onNavigate }) {
       active = false;
     };
   }, []);
+
+  const weakChapters = Array.isArray(insights?.weakChapters) ? insights.weakChapters : [];
+  const tips = Array.isArray(insights?.tips) ? insights.tips : [];
 
   return (
     <div className="page-stack">
@@ -39,14 +43,14 @@ export default function Dashboard({ profile, courses, loading, onNavigate }) {
       {insights ? (
         <InfoCard title="My progress">
           <p className="muted">
-            Attendance: <strong>{insights.attendancePercentage}%</strong>
-            {insights.recentAveragePercent !== null ? <> | Recent exam average: <strong>{insights.recentAveragePercent}%</strong></> : null}
+            {Number.isFinite(insights.attendancePercentage) ? <>Attendance: <strong>{insights.attendancePercentage}%</strong></> : null}
+            {Number.isFinite(insights.recentAveragePercent) ? <> | Recent exam average: <strong>{insights.recentAveragePercent}%</strong></> : null}
           </p>
-          {insights.weakChapters.length > 0 ? (
+          {weakChapters.length > 0 ? (
             <>
               <p className="muted">Chapters to practice again:</p>
               <ul className="insight-list">
-                {insights.weakChapters.map((chapter) => (
+                {weakChapters.map((chapter) => (
                   <li key={chapter.chapterId}>
                     <span>{chapter.subjectTitle ? `${chapter.subjectTitle} / ` : ''}{chapter.chapterTitle}</span>
                     <strong>{chapter.averagePercent}%</strong>
@@ -55,7 +59,7 @@ export default function Dashboard({ profile, courses, loading, onNavigate }) {
               </ul>
             </>
           ) : null}
-          {insights.tips.map((tip) => <p key={tip} className="small-text">{tip}</p>)}
+          {tips.map((tip) => <p key={tip} className="small-text">{tip}</p>)}
           <button type="button" className="secondary-action" onClick={() => onNavigate('tutor')}>Ask AI Tutor</button>
         </InfoCard>
       ) : null}

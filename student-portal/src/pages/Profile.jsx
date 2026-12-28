@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { changePassword } from '../api/studentApi.js';
 import { takeFlash } from '../auth/studentSession.js';
 import InfoCard from '../components/InfoCard.jsx';
@@ -8,7 +8,14 @@ export default function Profile({ profile, loading }) {
   const student = profile?.student || {};
   const account = profile?.account || {};
   // Shown once after a password change (the portal reloads its data with the new login).
-  const [success] = useState(() => takeFlash());
+  const [success, setSuccess] = useState(() => takeFlash());
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   if (loading) return <StateBlock title="Loading profile..." />;
 
@@ -31,13 +38,21 @@ export default function Profile({ profile, loading }) {
         </dl>
       </InfoCard>
       <InfoCard title="Change password">
-        <PasswordForm />
+        <PasswordForm
+          onChanged={(message) => {
+            // If this page is still on screen it shows the message itself and the stored copy is removed so it
+            // cannot reappear on the next visit. If the page was rebuilt meanwhile, the new page shows the stored copy.
+            if (!mounted.current) return;
+            takeFlash();
+            setSuccess(message);
+          }}
+        />
       </InfoCard>
     </div>
   );
 }
 
-function PasswordForm() {
+function PasswordForm({ onChanged }) {
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -56,10 +71,14 @@ function PasswordForm() {
 
     setSubmitting(true);
     try {
-      await changePassword({ currentPassword: current, newPassword: next });
-      // The portal reloads with the new login, which also shows the success message.
+      const result = await changePassword({ currentPassword: current, newPassword: next });
+      setCurrent('');
+      setNext('');
+      setConfirm('');
+      onChanged?.(result?.message || 'Password changed.');
     } catch (err) {
       setError(err.message);
+    } finally {
       setSubmitting(false);
     }
   }

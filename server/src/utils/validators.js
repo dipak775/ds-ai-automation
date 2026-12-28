@@ -2,6 +2,8 @@ import { httpError } from './pick.js';
 
 // Linear-time patterns only (no nested quantifiers) so validation itself cannot be abused for ReDoS.
 const EMAIL_PATTERN = /^[^\s@<>]{1,64}@[^\s@<>]{1,190}\.[^\s@<>]{2,24}$/;
+// Control characters are exactly what this pattern is meant to remove from user text.
+// eslint-disable-next-line no-control-regex
 const CONTROL_CHARS = /[\u0000-\u0009\u000b-\u001f\u007f]/g;
 const ANGLE_BRACKETS = /[<>]/g;
 

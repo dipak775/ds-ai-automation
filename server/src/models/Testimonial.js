@@ -16,11 +16,10 @@ const testimonialSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-testimonialSchema.pre('validate', function enforcePublishingPermission(next) {
+testimonialSchema.pre('validate', function enforcePublishingPermission() {
   if (!this.permissionConfirmed) {
     this.published = false;
   }
-  next();
 });
 
 export const Testimonial = mongoose.model('Testimonial', testimonialSchema);

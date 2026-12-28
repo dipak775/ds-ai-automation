@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { getExamAttemptQuestions, getExamAttemptStatus, getMyCourses, getProfile } from './api/studentApi.js';
 import { clearSavedAttempt, clearStudentSession, getSavedAttempt, getStudentSession, subscribeToStudentAuth } from './auth/studentSession.js';
 import AppShell from './components/AppShell.jsx';
@@ -18,6 +18,7 @@ import SharedCurriculumCourse from './pages/SharedCurriculumCourse.jsx';
 import SharedCurriculumSubject from './pages/SharedCurriculumSubject.jsx';
 
 export default function App() {
+  const hasLoadedRef = useRef(false);
   const [session, setSession] = useState(getStudentSession());
   const [profile, setProfile] = useState(null);
   const [courses, setCourses] = useState([]);
@@ -54,12 +55,16 @@ export default function App() {
 
   useEffect(() => {
     if (!session?.token) {
+      hasLoadedRef.current = false;
       setLoading((current) => ({ ...current, auth: false }));
       return;
     }
     let active = true;
+    // The first load shows the full-page loader. A later token change (for example after the student
+    // changes their password) refreshes the data quietly so the page they are on is not torn down.
+    const quiet = hasLoadedRef.current;
     async function loadInitialData() {
-      setLoading({ auth: true, courses: true });
+      if (!quiet) setLoading({ auth: true, courses: true });
       setError('');
       try {
         const [profileData, courseData] = await Promise.all([getProfile(), getMyCourses()]);
@@ -67,12 +72,13 @@ export default function App() {
         const courseRows = Array.isArray(courseData.courses) ? courseData.courses : [];
         setProfile(profileData);
         setCourses(courseRows);
+        hasLoadedRef.current = true;
         await tryResumeAttempt(courseRows, active);
         if (route.view === 'login') navigate('dashboard');
       } catch (err) {
         if (active) setError(err.message);
       } finally {
-        if (active) setLoading({ auth: false, courses: false });
+        if (active && !quiet) setLoading({ auth: false, courses: false });
       }
     }
     loadInitialData();

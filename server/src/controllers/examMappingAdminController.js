@@ -211,7 +211,7 @@ export async function deactivateExamMapping(req, res) {
   const mapping = await ExamChapterMapping.findByIdAndUpdate(
     req.params.mappingId,
     { $set: { active: false, mappedBy: req.user._id } },
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (!mapping) return res.status(404).json({ message: 'Exam mapping not found' });
   res.json({ mapping: await serialize(mapping), message: 'Exam mapping deactivated' });

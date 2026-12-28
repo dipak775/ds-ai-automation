@@ -73,7 +73,7 @@ export async function createCourse(req, res) {
 
 export async function updateCourse(req, res) {
   const course = await Course.findByIdAndUpdate(req.params.id, cleanCoursePayload(req.body), {
-    new: true,
+    returnDocument: 'after',
     runValidators: true
   });
 
