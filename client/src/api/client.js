@@ -50,7 +50,8 @@ export async function api(path, options = {}) {
     }
   });
 
-  const data = await response.json().catch(() => ({}));
+  const body = await response.json().catch(() => null);
+  const data = body || {};
 
   if (response.status === 401 && options.auth !== false) {
     clearSession();
@@ -59,6 +60,11 @@ export async function api(path, options = {}) {
 
   if (!response.ok) {
     throw new ApiError(data.message || 'Request failed', response.status, data);
+  }
+
+  // A wrong API address can answer 200 with a web page. That is a failure, not a success.
+  if (!body || typeof body !== 'object') {
+    throw new ApiError('The server did not send a valid reply. Check VITE_API_URL.', response.status);
   }
 
   return data;

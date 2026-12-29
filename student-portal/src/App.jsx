@@ -67,7 +67,10 @@ export default function App() {
       if (!quiet) setLoading({ auth: true, courses: true });
       setError('');
       try {
-        const [profileData, courseData] = await Promise.all([getProfile(), getMyCourses()]);
+        const profileData = await getProfile();
+        if (!active) return;
+        // The server blocks everything else until the starting password is changed.
+        const courseData = profileData.account?.usingDefaultPassword ? {} : await getMyCourses();
         if (!active) return;
         const courseRows = Array.isArray(courseData.courses) ? courseData.courses : [];
         setProfile(profileData);
@@ -145,6 +148,15 @@ export default function App() {
 
   if (loading.auth) {
     return <StateBlock title="Checking your session..." text="Please wait while the portal verifies your login." />;
+  }
+
+  if (profile?.account?.usingDefaultPassword) {
+    return (
+      <AppShell route={{ view: 'profile', params: {} }} student={profile.student || session.student} onNavigate={() => {}} onLogout={handleLogout}>
+        <div className="form-notice" role="status">For your safety, please change your starting password to open the portal.</div>
+        <Profile profile={profile} loading={false} />
+      </AppShell>
+    );
   }
 
   return (

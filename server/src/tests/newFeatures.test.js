@@ -644,11 +644,17 @@ await test('creating a student also creates the login (phone + default password)
   assert.equal(loginRes.status, 200);
   const h = { Authorization: `Bearer ${loginRes.body.token}` };
   assert.equal((await api.get('/api/v1/student/profile').set(h)).body.account.usingDefaultPassword, true);
+  for (const path of ['/courses', '/results', '/insights']) {
+    const blocked = await api.get(`/api/v1/student${path}`).set(h);
+    assert.equal(blocked.status, 403, path);
+    assert.equal(blocked.body.code, 'PASSWORD_CHANGE_REQUIRED');
+  }
 
   const changed = await changePassword(h, { currentPassword: 'Rahu@210', newPassword: 'MyOwn2027pw' });
   assert.equal(changed.status, 200);
   const h2 = { Authorization: `Bearer ${changed.body.token}` };
   assert.equal((await api.get('/api/v1/student/profile').set(h2)).body.account.usingDefaultPassword, false);
+  assert.equal((await api.get('/api/v1/student/courses').set(h2)).status, 200);
   assert.equal((await studentLogin2('9811112210', 'Rahu@210')).status, 401);
 });
 

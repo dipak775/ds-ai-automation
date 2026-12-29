@@ -69,11 +69,34 @@ describe('student portal, end to end with a fake server', () => {
     expect(document.querySelector('.login-help a').getAttribute('href')).toMatch(/^tel:\d{10}$/);
   });
 
-  it('tells a student who still has the default password to change it', async () => {
-    fakeServer({ 'GET /profile': () => ({ ...goodProfile, account: { status: 'Active', usingDefaultPassword: true } }) });
+  it('a student with the default password must change it before the portal opens', async () => {
+    let isDefault = true;
+    const calls = fakeServer({
+      'GET /profile': () => ({ ...goodProfile, account: { status: 'Active', usingDefaultPassword: isDefault } }),
+      'POST /auth/change-password': () => {
+        isDefault = false;
+        return { message: 'Password changed.', token: 'token-2' };
+      }
+    });
     render(<App />);
     signIn();
-    expect(await screen.findByText(/still using the default password/i)).toBeTruthy();
+    expect(await screen.findByText(/please change your starting password/i)).toBeTruthy();
+    expect(calls.some((call) => call.key === 'GET /courses')).toBe(false);
+    const [current, next, confirm] = document.querySelectorAll('input[type=password]');
+    fireEvent.change(current, { target: { value: 'Rahu@210' } });
+    fireEvent.change(next, { target: { value: 'MyOwn2027pw' } });
+    fireEvent.change(confirm, { target: { value: 'MyOwn2027pw' } });
+    fireEvent.click(document.querySelector('button[type=submit]'));
+    await waitFor(() => expect(screen.queryByText(/please change your starting password/i)).toBeNull());
+    expect(calls.some((call) => call.key === 'GET /courses')).toBe(true);
+  });
+
+  it('shows an error when the API address is wrong and a web page comes back', async () => {
+    fakeServer({ 'POST /auth/login': () => new Response('<!doctype html>', { status: 200 }) });
+    render(<App />);
+    signIn();
+    expect(await screen.findByText(/did not send a valid reply/i)).toBeTruthy();
+    expect(document.querySelector('input[type=tel]')).toBeTruthy();
   });
 
   it.each([
