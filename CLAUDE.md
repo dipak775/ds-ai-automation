@@ -76,23 +76,14 @@ WHATSAPP_REMINDER_TEMPLATE, INSTITUTE_PHONE, INSTITUTE_WHATSAPP. Frontends: `VIT
   `D:\ds-repo` = the owner's original folder with local-only data and `.env` files (do not delete; `.env` values come from there).
 
 ## 8. Current state (important)
-- GitHub `main` is at commit `0e729e7` = **v1.3.0** (features, redesign, student logins, password change).
-- **Not merged yet:** branch `audit/hardening-1` (10 commits, v1.4.0): mongoose 8 to 9 and vite 5 to 6 (0 `npm audit` vulnerabilities in all apps),
-  exam auto-submit retry fix, password-change confirmation fix, crash screens, dashboard tolerant of bad data, 28 portal tests, lint, CI, changelog,
-  versioning guide, Node 22.12 pinned in `render.yaml`. It is in the bundle `C:\Users\Pc\Downloads\files\ds-v1.4.0-hardening.bundle`.
-  Apply with: `git fetch "<bundle path>" audit/hardening-1:audit/hardening-1`, then `git checkout audit/hardening-1`, then `npm ci` in all four apps
-  (package files changed), check locally, push the branch, open a PR, let CI go green, merge, then tag:
-  `v1.0.0`=845093c, `v1.1.0`=a1dc0a4, `v1.2.0`=dfe9c34, `v1.3.0`=0e729e7, `v1.4.0`=new main head.
-- All checks passed on the online side: server suites (auth 10, security 22, features 36 + content runtime), 28 portal tests, lint 0 errors,
-  builds, and a real-browser production-mode walkthrough (17/17). **GitHub Actions has never run yet.** If it fails, read the log and fix on the branch.
-- After merging, redeploy on Render (Manual Deploy > Deploy latest commit): API first, then the three sites.
-  Check the API service has `NODE_VERSION` 22.12.0 in the Render dashboard (dashboard values override `render.yaml`).
-  The repo was temporarily private; confirm Render can still read it.
+- `main` contains v1.4.0. Branch `fix/ready-v1.5.0` adds clear errors for a wrong API address and a forced first password change (see `CHANGELOG.md`). Push it, open a PR, wait for CI, merge.
+- Deploy on Render: API first, then the three sites. Check each site's API URL variable (section 5).
+- Students with the starting password can only read their profile and change the password until they do.
 
 ## 9. Open problems and ideas
 1. **Live student portal dashboard does not open** (reported on the Render site: URL changes to `#/dashboard`, page does not show, all network calls return 200).
    Could not be reproduced: against old and new API locally it works. Crash screens now exist, so after deploying v1.4.0 the page should show an error text. Ask the owner for that text (or the browser Console error) and fix the cause.
-2. Optional, not done: force password change at first login; auto-grant course access when a student is created (needs the right course mapping, owner said not now);
+2. Optional, not done: auto-grant course access when a student is created (needs the right course mapping, owner said not now);
    English/Bangla/Hindi switch in the student portal (today English only); dark footer on the public website; reduce lint warnings in old large files.
 3. WhatsApp Cloud API (automatic fee reminders) and OpenAI (tutor answers) are **not configured**. Without them the system uses WhatsApp click-to-chat links and notes-only answers, which work.
 4. Free Render plan: the API sleeps, the first request after idle can take about a minute. That is not a bug.

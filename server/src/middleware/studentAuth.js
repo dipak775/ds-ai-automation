@@ -33,6 +33,13 @@ export async function studentAuth(req, res, next) {
       return res.status(403).json({ message: 'Student is not active' });
     }
 
+    // Until the starting password (easy to guess from name and phone) is replaced, only allow
+    // reading the profile and changing the password.
+    const allowedBeforeChange = ['/profile', '/auth/change-password'];
+    if (account.usingDefaultPassword && !allowedBeforeChange.includes(req.path.replace(/\/+$/, ''))) {
+      return res.status(403).json({ code: 'PASSWORD_CHANGE_REQUIRED', message: 'Please change your password first.' });
+    }
+
     req.studentAccount = account;
     req.student = account.student;
     next();

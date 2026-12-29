@@ -141,7 +141,8 @@ async function request(path, options = {}) {
     body: options.body ? JSON.stringify(options.body) : undefined
   });
 
-  const data = await response.json().catch(() => ({}));
+  const body = await response.json().catch(() => null);
+  const data = body || {};
 
   if (response.status === 401) {
     // A wrong password at the login form is not an expired session. Otherwise the login ran out
@@ -157,6 +158,11 @@ async function request(path, options = {}) {
 
   if (!response.ok) {
     throw new StudentApiError(data.message || 'Request failed', response.status, data);
+  }
+
+  // A wrong API address can answer 200 with a web page. That is a failure, not a success.
+  if (!body || typeof body !== 'object') {
+    throw new StudentApiError('The server did not send a valid reply. Please try again, or contact the Institute.', response.status);
   }
 
   return data;

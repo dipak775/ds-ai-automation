@@ -3,6 +3,11 @@
 Every released version, newest first. Each version is a git tag (`v1.4.0`, ...), so any of them can be
 checked out or redeployed. Format: what changed for people using the system, then what changed inside.
 
+## v1.5.0 - Clear errors and safer student logins
+- **Fixed:** a wrong API address no longer looks like success. The student portal, admin panel and website now show an error (before, the website could say an enquiry was submitted when nothing was saved).
+- **Security:** a student who still has the starting password must change it before the portal opens.
+- **Deploy order:** API first, then the three sites.
+
 ## v1.4.0 - Hardening (security, tests, safety nets)
 - **Security:** database driver (mongoose 9) and vite (6.4.6) upgraded; `npm audit` shows 0 known vulnerabilities in all four apps.
 - **Fixed:** exam auto-submit stopped retrying after two failed attempts (now retries every 5 seconds until it works).

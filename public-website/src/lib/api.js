@@ -19,7 +19,12 @@ async function request(path, options = {}) {
     throw error;
   }
 
-  return payload?.data ?? payload;
+  // A wrong API address can answer 200 with a web page. Never tell a visitor their form was saved then.
+  if (!payload || typeof payload !== 'object') {
+    throw new Error('We could not reach the institute server. Please call or WhatsApp us.');
+  }
+
+  return payload.data ?? payload;
 }
 
 export function getCourses() {
